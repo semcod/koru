@@ -1,0 +1,83 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-490",
+  "summary": "Load verified TellMesh consumer profile for Koru model routing",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-490/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/tellmesh_profile.py",
+    "tests/test_tellmesh_profile.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "targetBranch": "main",
+    "acceptedBaseSha": "a94dd4994379ac2bf4b527a8d9a1dcea65ba527f",
+    "outcome": "Load SHA-256-verified TellMesh consumer profile JSON for Koru model routing without touching active lanes or storing secrets.",
+    "complexity": "M",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Implement fail-closed TellMesh consumer profile loading and env resolution in src/koru/tellmesh_profile.py with unit tests in tests/test_tellmesh_profile.py.",
+      "components": [
+        {
+          "name": "Koru TellMesh profile loader",
+          "paths": [
+            "src/koru/tellmesh_profile.py",
+            "tests/test_tellmesh_profile.py"
+          ]
+        }
+      ],
+      "interfaceChanges": [
+        "Expose PROFILE_SCHEMA, FILE_ENV, PIN_ENV, load_koru_model_profile, ordered_koru_models, and resolve_koru_model_env."
+      ],
+      "responsibilityChanges": false,
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this commit cleanly."
+    },
+    "runtimeDependencies": [],
+    "nonGoals": [
+      "Modifying active koru-lane systemd units or core CLI modules in this ticket."
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONPATH=.:src python3 -m pytest -q tests/test_tellmesh_profile.py"
+        ],
+        "evidence": "Fail-closed SHA-256 loading, ordering, and env resolution pass unit tests."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh --base origin/main",
+          "wellman check --root ."
+        ],
+        "evidence": "Governance and Wellman checks pass."
+      }
+    ]
+  }
+}
