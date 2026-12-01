@@ -6,8 +6,9 @@ import json
 import os
 import re
 import stat
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 PROFILE_SCHEMA = "tellmesh.consumer-profile/v1"
 FILE_ENV = "KORU_TELLMESH_PROFILE_FILE"

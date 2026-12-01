@@ -1,0 +1,80 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-491",
+  "summary": "Import Mapping from collections.abc in koru.tellmesh_profile",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "regression"
+  },
+  "allowedPaths": [
+    "project/ticket-491/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/tellmesh_profile.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "targetBranch": "main",
+    "acceptedBaseSha": "632583236b119e123196f01f0b2701381f63ccf3",
+    "outcome": "Fix Ruff UP035 violation by importing Mapping from collections.abc in src/koru/tellmesh_profile.py.",
+    "complexity": "S",
+    "estimatedMinutes": 5,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Replace typing.Mapping import with collections.abc.Mapping in src/koru/tellmesh_profile.py.",
+      "components": [
+        {
+          "name": "Koru TellMesh profile loader",
+          "paths": [
+            "src/koru/tellmesh_profile.py"
+          ]
+        }
+      ],
+      "interfaceChanges": [],
+      "responsibilityChanges": false,
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this 2-line import change."
+    },
+    "runtimeDependencies": [],
+    "nonGoals": [
+      "Changing runtime behavior or adding new dependencies."
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check src/koru/tellmesh_profile.py tests/test_tellmesh_profile.py",
+          "PYTHONPATH=.:src python3 -m pytest -q tests/test_tellmesh_profile.py"
+        ],
+        "evidence": "Ruff UP035 passes cleanly and both unit tests pass."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh --base origin/main",
+          "wellman check --root ."
+        ],
+        "evidence": "Governance and Wellman checks pass."
+      }
+    ]
+  }
+}
