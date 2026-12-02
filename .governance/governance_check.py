@@ -35,7 +35,9 @@ _previous_bytecode_policy = sys.dont_write_bytecode
 sys.dont_write_bytecode = True
 try:
     try:
-        from ticket_activity import ActivityError, delivery_landed, resolve as resolve_ticket_activity
+        from ticket_activity import (ActivityError, ActivityReadBatch, delivery_landed,
+                                     parse_ticket_state_text as _shared_ticket_state,
+                                     resolve as resolve_ticket_activity)
     except ModuleNotFoundError:
         _activity_spec = importlib.util.spec_from_file_location(
             "ticket_activity", Path(__file__).with_name("ticket_activity.py")
@@ -46,8 +48,10 @@ try:
         sys.modules[_activity_spec.name] = _activity_module
         _activity_spec.loader.exec_module(_activity_module)
         ActivityError = _activity_module.ActivityError
+        ActivityReadBatch = _activity_module.ActivityReadBatch
         delivery_landed = _activity_module.delivery_landed
         resolve_ticket_activity = _activity_module.resolve
+        _shared_ticket_state = _activity_module.parse_ticket_state_text
 finally:
     sys.dont_write_bytecode = _previous_bytecode_policy
 
@@ -76,18 +80,18 @@ POLICY_DSL_LOCK = {
     "schema": "new-project.policy-dsl-lock/v1",
     "dependency": {
         "id": "wellmanifest/policy-dsl",
-        "version": "0.1.0-dev",
+        "version": "0.2.0-dev",
         "sourceRepository": "wellmanifest/policy-dsl",
-        "sourceRevision": "daaf7b7b96312a2469de1b4799f2f81c7396de4e",
+        "sourceRevision": "0ffa41efd903d3e0fc3dbf4431f2771b34c1f70e",
         "sourcePath": "tests/policy_dsl_check.py",
-        "sourceSha256": "ca0be49f82f4738c734ac3d77e2ef8b403edd81962bd47a5bff8d7cd603f692a",
+        "sourceSha256": "9bc02c1805ef208a5d136c045c6a829b7394bc652208c26942dd2e31561881ac"
     },
     "installation": {
         "packageSourcePath": "scripts/policy_dsl_check.py",
         "managedTargetPath": ".governance/policy_dsl_check.py",
         "lockTargetPath": ".governance/policy-dsl.lock.json",
-        "networkRequired": False,
-    },
+        "networkRequired": False
+    }
 }
 ACTIVE_DEFAULT = {"IN_PROGRESS"}
 TICKET_ACTIVITY_ERROR = "GOV-TICKET-ACTIVITY-001"
@@ -448,7 +452,12 @@ def check_required_checks_declaration(root: Path, report: Report) -> None:
         if spec is None or spec.loader is None:
             raise ValueError("required-checks gate cannot be imported")
         module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        previous_bytecode_policy = sys.dont_write_bytecode
+        try:
+            sys.dont_write_bytecode = True
+            spec.loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = previous_bytecode_policy
         code = module.main(["--root", str(root)])
     except SystemExit as error:
         code = error.code if isinstance(error.code, int) else 1
@@ -585,7 +594,7 @@ def delivery_classes_valid(value: Any) -> bool:
 
 def delivery_profiles_valid(value: dict[str, Any], classes_valid: bool) -> bool:
     profiles = value.get("profiles")
-    return profiles is None or (
+    return "profiles" not in value or (
         classes_valid
         and isinstance(profiles, dict)
         and set(profiles) == set(value["allowedComplexityClasses"])
@@ -966,7 +975,7 @@ def check_physical_contract_changes(
         )
 
 
-PLACEMENT_HOMES = {"wellmanifest", "subactor", "semcod", "paxlet-com"}
+PLACEMENT_HOMES = {"wellmanifest", "subactor", "semcod", "paxlet-com", "dockuri"}
 PLACEMENT_SHAPES = {"domain_pack", "runtime_service", "both"}
 PLACEMENT_ADOPT = re.compile(r"^wellmanifest/[a-z0-9][a-z0-9-]*$")
 
@@ -976,15 +985,15 @@ def placement_error(value: Any) -> str | None:
     allowed = required | {"runtimeOwner", "adopt"}
     if not isinstance(value, dict) or not required <= set(value) <= allowed:
         return "placement must contain home and shape"
-    if value["home"] not in PLACEMENT_HOMES:
+    if not isinstance(value.get("home"), str) or value["home"] not in PLACEMENT_HOMES:
         return "placement home is invalid"
-    if value["shape"] not in PLACEMENT_SHAPES:
+    if not isinstance(value.get("shape"), str) or value["shape"] not in PLACEMENT_SHAPES:
         return "placement shape is invalid"
     runtime_owner = value.get("runtimeOwner")
-    if runtime_owner is not None and runtime_owner not in PLACEMENT_HOMES:
+    if runtime_owner is not None and (not isinstance(runtime_owner, str) or runtime_owner not in PLACEMENT_HOMES):
         return "placement runtimeOwner is invalid"
     if value["home"] == "wellmanifest" and value["shape"] == "runtime_service":
-        return "runtime_service must not HOME wellmanifest; ADOPT packs from subactor or semcod"
+        return "runtime_service must not HOME wellmanifest; HOME in a product organization and ADOPT wellmanifest packs"
     adopt = value.get("adopt")
     if adopt is not None and (
         not string_list(adopt) or not all(PLACEMENT_ADOPT.fullmatch(item) for item in adopt)
@@ -1105,7 +1114,10 @@ def standard_adoption_error(value: Any) -> str | None:
         return "delivery standardAdoption managed target paths cannot be both takeover and restoration"
     if set(transition_paths) & (set(takeover_paths) | set(restoration_paths)):
         return "delivery standardAdoption target-owned transitions cannot overlap managed target bindings"
-    if value["fromRevision"] is None and (takeover_paths or restoration_paths or transition_paths):
+    # An initial adoption may take over pre-existing targets it replaces with
+    # the managed payload (issue #631); each takeover is bound to the exact
+    # base digest. Restorations and target-owned transitions need a base lock.
+    if value["fromRevision"] is None and (restoration_paths or transition_paths):
         return "initial standard adoption cannot declare target bindings"
     return None
 
@@ -1380,7 +1392,7 @@ def check_history_order(
     if not base:
         return
     try:
-        arguments = ["rev-list", "--reverse", f"{base}..{head}"]
+        arguments = ["rev-list", "--reverse", "--topo-order", f"{base}..{head}"]
         migration = report.snapshot_migrations.get(ticket_name)
         if migration:
             arguments.append("^" + migration["sourceSha"])
@@ -1395,31 +1407,52 @@ def check_history_order(
     first_implementation: tuple[int, str] | None = None
     for index, commit in enumerate(commits):
         try:
-            raw = git_output(root, ["diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", commit])
-        except subprocess.CalledProcessError:
+            parents = git_output(root, ["rev-list", "--parents", "--max-count=1", commit]).decode().split()
+            tree_diff = ["diff-tree", "--no-commit-id", "--name-only", "--no-renames",
+                         "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "-r", "-z"]
+            # Diff merge resolutions against the first parent explicitly;
+            # diff-tree's default omits merges, while -m includes every parent.
+            previous = [parents[1], commit] if len(parents) > 1 else ["--root", commit]
+            raw = git_output(root, [*tree_diff, *previous])
+            paths = [path for path in raw.decode("utf-8", "surrogateescape").split("\0") if path]
+            material = {path for path in paths if not matches(path, governance_patterns)}
+            if not material:
+                continue
+            # A historical commit that only sets these entries to their exact
+            # baseline state introduces no new implementation for this ticket.
+            # Tree diffs retain modes, types and deletions; do not filter by the
+            # final HEAD diff, which could conceal transient unapproved code.
+            # Verified migrations define their own imported baseline. A repair
+            # that reverts imported material to the ordinary base still counts
+            # there and must not receive this inherited-history exemption.
+            if not migration:
+                relative = git_output(root, [*tree_diff, base, commit])
+                different_from_base = set(relative.decode("utf-8", "surrogateescape").split("\0"))
+                if not material.intersection(different_from_base):
+                    continue
+        except (subprocess.CalledProcessError, FileNotFoundError):
             report.add(
                 "GOV-DIFF-001", f"Git could not inspect commit {commit}.",
                 "Fetch complete commit objects and rerun the governance gate.",
                 evidence={"commit": commit},
             )
             return
-        paths = [path for path in raw.decode("utf-8", "surrogateescape").split("\0") if path]
-        if any(not matches(path, governance_patterns) for path in paths):
-            first_implementation = (index, commit)
-            break
+        first_implementation = (index, commit)
+        break
     if first_implementation is None:
         return
     _, commit = first_implementation
     ticket_intent = f"{ticket_root.rstrip('/')}/{ticket_name}/{intent_path}"
     try:
-        subprocess.run(
-            ["git", "cat-file", "-e", f"{commit}:{ticket_intent}"], cwd=root,
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-    except subprocess.CalledProcessError:
+        raw_blob = git_output(root, ["cat-file", "-p", f"{commit}:{ticket_intent}"])
+        parsed_intent = json.loads(raw_blob.decode("utf-8"))
+        _, intent_error = validate_intent_value(parsed_intent, ticket_name)
+        if intent_error is not None:
+            raise ValueError(intent_error)
+    except (subprocess.CalledProcessError, ValueError, UnicodeDecodeError):
         report.add(
             "GOV-INTENT-003",
-            f"{ticket_intent} was absent from the first material implementation commit.",
+            f"{ticket_intent} was absent or invalid in the first material implementation commit.",
             "Include the validated intent atomically with the first material commit; do not create a separate plan-only commit.",
             [ticket_intent], {"firstImplementationCommit": commit},
         )
@@ -1546,12 +1579,27 @@ def integration_policy_valid(integration: Any, workstreams: dict[str, Any]) -> b
     )
 
 
+def idle_takeover_policy_valid(policy: Any) -> bool:
+    def bounded(value: Any, low: int, high: int) -> bool:
+        return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+    return (
+        isinstance(policy, dict)
+        and set(policy) == {"enabled", "idleMinutes", "leaseMinutes"}
+        and isinstance(policy["enabled"], bool)
+        and bounded(policy["idleMinutes"], 5, 240)
+        and bounded(policy["leaseMinutes"], 15, 480)
+        and policy["leaseMinutes"] > policy["idleMinutes"]
+    )
+
+
 def coordination_policy_valid(coordination: Any) -> bool:
     fields = {
         "mode", "maxActiveTicketsPerWorkstream", "rejectActiveScopeOverlap",
         "workstreams", "integration",
     }
-    if not isinstance(coordination, dict) or set(coordination) != fields:
+    if not isinstance(coordination, dict) or set(coordination) - {"idleTakeover"} != fields:
+        return False
+    if "idleTakeover" in coordination and not idle_takeover_policy_valid(coordination["idleTakeover"]):
         return False
     limit = coordination.get("maxActiveTicketsPerWorkstream")
     settings_valid = (
@@ -1629,6 +1677,8 @@ def lock_standard_valid(standard: Any, expected_version: str) -> bool:
 
 def load_managed_lock(lock_path: Path, manifest: dict[str, Any]) -> dict[str, str]:
     lock = load_json(lock_path)
+    if not isinstance(lock, dict):
+        raise ValueError("lock must be an object")
     managed = lock["managedFiles"]
     if (
         lock.get("schema") != "new-project.lock/v1"
@@ -1754,12 +1804,7 @@ def parse_ticket_state(readme: Path) -> tuple[str | None, str | None]:
 
 
 def parse_ticket_state_text(text: str) -> tuple[str | None, str | None]:
-    status_match = re.search(r"(?mi)^-[ \t]+\*\*Status\*\*:[ \t]*([A-Z_]+)[ \t]*$", text)
-    state_match = re.search(r"(?mi)^-[ \t]+\*\*Workflow state\*\*:[ \t]*([A-Z_]+)[ \t]*$", text)
-    return (
-        status_match.group(1).upper() if status_match else None,
-        state_match.group(1).upper() if state_match else None,
-    )
+    return _shared_ticket_state(text)
 
 
 def ticket_directories(root: Path, config: dict[str, Any]) -> list[Path]:
@@ -1926,8 +1971,9 @@ def load_repository_policy_ticket(
         "integrationTicket": None,
         "classification": {"kind": "SERVICE", "priority": "P2", "origin": "requested"},
     }
+    ticket_root = policy.get("tickets", {}).get("root", "project")
     return TicketRecord(
-        root / str(raw_path),
+        root / str(ticket_root) / adapter["ticket"],
         adapter["status"],
         adapter["workflow"],
         intent,
@@ -1991,6 +2037,38 @@ def active_ticket_records(
 ) -> list[TicketRecord]:
     """Return live reservations from the shared status/receipt resolver."""
     active_statuses = set(config.get("activeStatuses", ACTIVE_DEFAULT))
+    projected = [record for record in records if record.status in active_statuses]
+    if not projected:
+        return []
+    try:
+        with ActivityReadBatch(root):
+            return _resolve_active_ticket_records(root, config, projected, report)
+    except ActivityError as error:
+        # Inactivity is accepted only after the whole batch revalidates. A
+        # changed input invalidates every terminal result from this inspection.
+        _report_activity_error(root, projected[0], error, report)
+        return projected
+
+
+def _report_activity_error(
+    root: Path, record: TicketRecord, error: ActivityError, report: Report | None,
+) -> None:
+    if report is not None and not any(
+        finding.code == TICKET_ACTIVITY_ERROR for finding in report.findings
+    ):
+        report.add(
+            TICKET_ACTIVITY_ERROR,
+            f"Ticket activity could not be resolved safely: {error}",
+            "Reconcile or quarantine the clone-external registry from protected evidence; follow error/GOV-TICKET-ACTIVITY.md.",
+            [rel(root, record.directory / "README.md")],
+            {"ticket": record.directory.name, "fallback": "remain-active"},
+        )
+
+
+def _resolve_active_ticket_records(
+    root: Path, config: dict[str, Any], records: list[TicketRecord], report: Report | None,
+) -> list[TicketRecord]:
+    active_statuses = set(config.get("activeStatuses", ACTIVE_DEFAULT))
     active: list[TicketRecord] = []
     for record in records:
         if record.status not in active_statuses:
@@ -2002,16 +2080,7 @@ def active_ticket_records(
             # A broken optional cache must never fabricate terminal authority.
             # Keep the projection active and expose one stable, recoverable error.
             active.append(record)
-            if report is not None and not any(
-                finding.code == TICKET_ACTIVITY_ERROR for finding in report.findings
-            ):
-                report.add(
-                    TICKET_ACTIVITY_ERROR,
-                    f"Ticket activity could not be resolved safely: {error}",
-                    "Reconcile or quarantine the clone-external registry from protected evidence; follow error/GOV-TICKET-ACTIVITY.md.",
-                    [rel(root, record.directory / "README.md")],
-                    {"ticket": record.directory.name, "fallback": "remain-active"},
-                )
+            _report_activity_error(root, record, error, report)
             continue
         if resolution.active:
             active.append(record)
@@ -2148,13 +2217,13 @@ def adoption_path_list_valid(paths: Any, pattern: str) -> bool:
     return (
         isinstance(paths, list)
         and bool(paths)
-        and len(paths) == len(set(paths))
         and all(
             isinstance(path, str)
             and re.fullmatch(pattern, path) is not None
             and relative_pattern(path)
             for path in paths
         )
+        and len(paths) == len(set(paths))
     )
 
 
@@ -2175,6 +2244,8 @@ def adoption_binding_registry(root: Path) -> tuple[list[str], list[str]] | None:
     try:
         registry = load_json(registry_path)
     except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError):
+        return None
+    if not isinstance(registry, dict):
         return None
     workflow_paths = registry.get("revisionBoundWorkflowPaths")
     target_patterns = registry.get("digestBoundTargetPatterns")
@@ -2248,6 +2319,24 @@ def add_adoption_docker_bindings(root: Path, manifest: dict[str, Any], bindings:
                 )
 
 
+WELLMAN_SCAFFOLD_PROFILES = frozenset({
+    "wellmanifest/new-project",
+    "profile:baseline",
+    "profile:domain-pack",
+    "profile:runtime-service",
+    "profile:agent-executor",
+    "profile:deployment",
+    "profile:embedded-fleet",
+    "profile:full",
+})
+WELLMAN_SCAFFOLD_VERSION_RE = re.compile(
+    r"\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+    r"(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+    r"(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\Z"
+)
+
+
 def initial_adoption_seed_paths(root: Path, base: str, revision: str,
                                 manifest: dict[str, Any]) -> set[str]:
     """Closed required seeds; neither existing ownership nor writer authority."""
@@ -2268,8 +2357,9 @@ def initial_adoption_seed_paths(root: Path, base: str, revision: str,
         if (not isinstance(original, dict) or set(original) != {"schema", "standard"}
                 or original.get("schema") != "wellmanifest.manifest/v1"
                 or not isinstance(standard, dict) or set(standard) != {"id", "version"}
-                or standard.get("id") != "profile:baseline"
-                or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(standard.get("version", ""))) is None):
+                or standard.get("id") not in WELLMAN_SCAFFOLD_PROFILES
+                or not isinstance(standard.get("version"), str)
+                or WELLMAN_SCAFFOLD_VERSION_RE.fullmatch(standard["version"]) is None):
             return set()
     for name in native:
         path = root / name
@@ -2489,17 +2579,33 @@ def check_scope_overlaps(
     governance_patterns: list[str],
     report: Report,
 ) -> None:
+    if len(valid_active) < 2:
+        return
+    # Match each ticket against repository paths once, rather than repeating
+    # that work for every pair. Positions retain duplicate counts and the
+    # original first-20 selection before Report canonicalizes the paths.
+    candidates = [(index, path) for index, path in enumerate(files)
+                  if not matches(path, governance_patterns)]
+    matching_positions: list[set[int]] = []
+    for record in valid_active:
+        assert record.intent is not None
+        matching_positions.append({
+            index for index, path in candidates
+            if matches(path, record.intent["allowedPaths"])
+            and not matches(path, record.intent["forbiddenPaths"])
+        })
     for index, first in enumerate(valid_active):
-        for second in valid_active[index + 1:]:
-            shared_files = ticket_shared_files(first, second, files, governance_patterns)
+        for second_index in range(index + 1, len(valid_active)):
+            second = valid_active[second_index]
+            shared_positions = matching_positions[index] & matching_positions[second_index]
             overlapping_patterns = ticket_overlapping_patterns(first, second, governance_patterns)
-            if shared_files or overlapping_patterns:
+            if shared_positions or overlapping_patterns:
                 report.add(
                     "GOV-WORKSTREAM-004",
                     f"Active ticket scopes overlap: {first.directory.name} and {second.directory.name}.",
                     "Narrow one allowedPaths declaration, serialize the work, or route the shared contract through integration.",
-                    shared_files[:20],
-                    {"tickets": [first.directory.name, second.directory.name], "overlappingPatterns": overlapping_patterns, "concretePathCount": len(shared_files)},
+                    [files[position] for position in sorted(shared_positions)[:20]],
+                    {"tickets": [first.directory.name, second.directory.name], "overlappingPatterns": overlapping_patterns, "concretePathCount": len(shared_positions)},
                 )
 
 
@@ -2834,12 +2940,19 @@ def validate_domain_errors(root: Path, errors: dict[str, Any], domain: str, comm
         {"code", "documentation", "retryability", "status", "rejectionEvent"},
         "errors",
     )
+    command_for_code = {
+        code: [cmd_name for cmd_name, cmd in commands.items() if code in cmd["rejects"]]
+        for code in error_index
+    }
     for error in error_index.values():
         contract_document(
             root, error["documentation"], f"error/{error['code']}.md", "error",
         )
         if error["rejectionEvent"] not in event_index:
             raise ValueError("error rejection event is unknown")
+        emitter = event_index[error["rejectionEvent"]]["emittedBy"]
+        if emitter not in command_for_code.get(error["code"], []):
+            raise ValueError("error rejection event emitter does not match rejecting command")
         if error["retryability"] not in {
             "never", "after-correction", "after-new-evidence",
         }:
@@ -2917,6 +3030,22 @@ def check_required_files(root: Path, manifest: dict[str, Any], report: Report) -
             )
 
 
+def _section_aware_toml_version(content: str, section_names: tuple[str, ...]) -> str | None:
+    current_section = None
+    for line in content.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            current_section = line.strip("[]").strip()
+            continue
+        if current_section in section_names:
+            m = re.match(r'^version\s*=\s*["\']([^"\']+)["\']', line)
+            if m:
+                return m.group(1).strip()
+    return None
+
+
 def _extract_pyproject_version(content: str) -> str | None:
     if tomllib is not None:
         try:
@@ -2930,11 +3059,9 @@ def _extract_pyproject_version(content: str) -> str | None:
             flit = data.get("tool", {}).get("flit", {}).get("metadata", {})
             if isinstance(flit, dict) and "version" in flit and isinstance(flit["version"], str):
                 return flit["version"].strip()
-            return None
         except Exception:
             pass
-    m = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', content, re.MULTILINE)
-    return m.group(1).strip() if m else None
+    return _section_aware_toml_version(content, ("project", "tool.poetry", "tool.flit.metadata"))
 
 
 def _extract_setup_py_version(content: str) -> str | None:
@@ -2954,8 +3081,129 @@ def _extract_cargo_version(content: str) -> str | None:
                 return pkg["version"].strip()
         except Exception:
             pass
-    m = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', content, re.MULTILINE)
-    return m.group(1).strip() if m else None
+    return _section_aware_toml_version(content, ("package",))
+
+
+def _read_bounded_regular_utf8(path: Path, resolved_root: Path, max_bytes: int) -> str | None:
+    resolved_path = path.resolve()
+    resolved_path.relative_to(resolved_root)
+    open_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path, open_flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > max_bytes:
+            return None
+        chunks: list[bytes] = []
+        total = 0
+        while total <= max_bytes:
+            chunk = os.read(fd, min(65536, max_bytes + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        if total > max_bytes:
+            return None
+        return b"".join(chunks).decode("utf-8")
+    finally:
+        os.close(fd)
+
+
+def _enclosing_subpackage_version(
+    root: Path,
+    resolved_root: Path,
+    init_file: Path,
+    max_bytes: int,
+    report: Report,
+) -> tuple[str | None, str | None, bool]:
+    anc = init_file.parent
+    while anc != root:
+        for manifest_name in ("pyproject.toml", "setup.py"):
+            candidate = anc / manifest_name
+            if candidate.is_symlink():
+                rel_c = rel(root, candidate)
+                report.add(
+                    "GOV-VERSION-001",
+                    f"Symlinked nested package manifest {rel_c} is forbidden in version parity scan.",
+                    "Replace symlinked nested package manifest with a regular repository-contained file.",
+                    [rel_c],
+                )
+                return None, None, True
+            if not os.path.lexists(candidate):
+                continue
+            rel_c = rel(root, candidate)
+            try:
+                content = _read_bounded_regular_utf8(candidate, resolved_root, max_bytes)
+            except (OSError, UnicodeDecodeError, ValueError):
+                content = None
+            if content is None:
+                report.add(
+                    "GOV-VERSION-001",
+                    f"Nested package manifest {rel_c} is unreadable, non-regular, or oversized in version parity scan.",
+                    "Ensure nested package manifests are regular UTF-8 files within size bounds.",
+                    [rel_c],
+                )
+                return None, None, True
+            if manifest_name == "pyproject.toml":
+                if tomllib is not None:
+                    try:
+                        tomllib.loads(content)
+                    except Exception:
+                        report.add(
+                            "GOV-VERSION-001",
+                            f"Nested pyproject.toml {rel_c} contains invalid TOML syntax.",
+                            "Fix TOML syntax in the nested pyproject.toml.",
+                            [rel_c],
+                        )
+                        return None, None, True
+                sub_v = _extract_pyproject_version(content)
+            else:
+                sub_v = _extract_setup_py_version(content)
+            if sub_v:
+                return sub_v, rel_c, False
+        anc = anc.parent
+    return None, None, False
+
+
+_PEP440_RE = re.compile(
+    r"^\s*v?(?:(?P<epoch>[0-9]+)!)?(?P<release>[0-9]+(?:\.[0-9]+)*)"
+    r"(?P<pre>[-_.]?(?P<pre_l>a|b|c|rc|alpha|beta|pre|preview)[-_.]?(?P<pre_n>[0-9]+)?)?"
+    r"(?P<post>(?:-(?P<post_n1>[0-9]+))|(?:[-_.]?(?P<post_l>post|rev|r)[-_.]?(?P<post_n2>[0-9]+)?))?"
+    r"(?P<dev>[-_.]?(?P<dev_l>dev)[-_.]?(?P<dev_n>[0-9]+)?)?"
+    r"(?:\+(?P<local>[a-z0-9]+(?:[-_.][a-z0-9]+)*))?\s*$",
+    re.IGNORECASE,
+)
+_PEP440_PRE = {"a": "a", "alpha": "a", "b": "b", "beta": "b", "c": "rc", "rc": "rc", "pre": "rc", "preview": "rc"}
+
+
+def _pep440_key(value: str) -> tuple[Any, ...] | None:
+    """PEP 440 equality key: 0.1.0-dev == 0.1.0.dev0 and 1.0 == 1.0.0, without dependencies."""
+    match = _PEP440_RE.match(value)
+    if match is None:
+        return None
+    release = [int(part) for part in match.group("release").split(".")]
+    while len(release) > 1 and release[-1] == 0:
+        release.pop()
+    pre = None
+    if match.group("pre"):
+        pre = (_PEP440_PRE[match.group("pre_l").lower()], int(match.group("pre_n") or 0))
+    post = None
+    if match.group("post"):
+        post = int(match.group("post_n1") or match.group("post_n2") or 0)
+    dev = int(match.group("dev_n") or 0) if match.group("dev") else None
+    local = None
+    if match.group("local"):
+        # Local segments compare numerically when all-digit (1.0+01 == 1.0+1), else case-insensitively.
+        local = tuple(int(part) if part.isdigit() else part
+                      for part in re.split(r"[-_.]", match.group("local").lower()))
+    return (int(match.group("epoch") or 0), tuple(release), pre, post, dev, local)
+
+
+def python_versions_equal(left: str, right: str) -> bool:
+    """Python declarations are equal when their PEP 440 forms are equal; others compare exactly."""
+    left_key, right_key = _pep440_key(left), _pep440_key(right)
+    if left_key is None or right_key is None:
+        return left == right
+    return left_key == right_key
 
 
 def check_version_parity(root: Path, manifest: dict[str, Any], report: Report) -> None:
@@ -2992,7 +3240,7 @@ def check_version_parity(root: Path, manifest: dict[str, Any], report: Report) -
         if pyproject_path.is_file():
             content = pyproject_path.read_text(encoding="utf-8")
             pyproject_version = _extract_pyproject_version(content)
-            if pyproject_version and pyproject_version != raw_version:
+            if pyproject_version and not python_versions_equal(pyproject_version, raw_version):
                 report.add(
                     "GOV-VERSION-001",
                     f"Declared pyproject.toml version '{pyproject_version}' does not match authoritative VERSION '{raw_version}'.",
@@ -3008,7 +3256,7 @@ def check_version_parity(root: Path, manifest: dict[str, Any], report: Report) -
         if setup_path.is_file():
             content = setup_path.read_text(encoding="utf-8")
             setup_version = _extract_setup_py_version(content)
-            if setup_version and setup_version != raw_version:
+            if setup_version and not python_versions_equal(setup_version, raw_version):
                 report.add(
                     "GOV-VERSION-001",
                     f"Declared setup.py version '{setup_version}' does not match authoritative VERSION '{raw_version}'.",
@@ -3057,16 +3305,50 @@ def check_version_parity(root: Path, manifest: dict[str, Any], report: Report) -
         "tests", "test", "build", "dist", "node_modules", "fixtures",
         "__pycache__", ".tox", ".nox", ".pytest_cache"
     }
-    for init_file in root.glob("**/__init__.py"):
+    resolved_root = root.resolve()
+    max_init_bytes = 1024 * 1024
+    for init_file in version_scan_initializers(root):
         rel_parts = init_file.relative_to(root).parts
         if any(part in skip_dirs for part in rel_parts):
             continue
+        cur = init_file
+        has_symlink = False
+        while cur != root:
+            if cur.is_symlink():
+                has_symlink = True
+                break
+            cur = cur.parent
+        if has_symlink:
+            rel_p = rel(root, init_file)
+            report.add(
+                "GOV-VERSION-001",
+                f"Symlinked Python package initializer {rel_p} is forbidden in version parity scan.",
+                "Replace symlinked __init__.py or package directory with a regular repository-contained file.",
+                [rel_p],
+            )
+            continue
         try:
-            text = init_file.read_text(encoding="utf-8")
+            text = _read_bounded_regular_utf8(init_file, resolved_root, max_init_bytes)
+            if text is None:
+                continue
             m = re.search(r'^__version__\s*=\s*["\']([^"\']+)["\']', text, re.MULTILINE)
             if m:
                 found_v = m.group(1).strip()
-                if found_v != raw_version:
+                sub_v, sub_source, failed = _enclosing_subpackage_version(
+                    root, resolved_root, init_file, max_init_bytes, report
+                )
+                if failed:
+                    continue
+                if sub_v is not None and sub_source is not None:
+                    if not python_versions_equal(found_v, sub_v):
+                        rel_p = rel(root, init_file)
+                        report.add(
+                            "GOV-VERSION-001",
+                            f"Static __version__ '{found_v}' in {rel_p} does not match enclosing {sub_source} version '{sub_v}'.",
+                            f"Synchronize __version__ in {rel_p} with {sub_source} or use dynamic version discovery.",
+                            [rel_p, sub_source],
+                        )
+                elif not python_versions_equal(found_v, raw_version):
                     rel_p = rel(root, init_file)
                     report.add(
                         "GOV-VERSION-001",
@@ -3074,8 +3356,27 @@ def check_version_parity(root: Path, manifest: dict[str, Any], report: Report) -
                         "Use dynamic version discovery (importlib.metadata / VERSION) or synchronize __version__ with VERSION.",
                         [rel_p, "VERSION"],
                     )
-        except (OSError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError, ValueError):
             pass
+
+
+def version_scan_initializers(root: Path) -> list[Path]:
+    """Return package initializers owned by this repository.
+
+    Local runtime directories (``.run``, virtualenvs, build caches) are not
+    repository state even when they are absent from the static skip set. Git
+    owns the ignore rules, so honor .gitignore/.git/info/exclude here; a
+    non-Git checkout keeps the previous full scan.
+    """
+    try:
+        raw = git_output(root, ["ls-files", "-co", "--exclude-standard", "-z"])
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return list(root.glob("**/__init__.py"))
+    names = raw.decode("utf-8", "surrogateescape").split("\0")
+    return [candidate for name in names
+            if name == "__init__.py" or name.endswith("/__init__.py")
+            for candidate in (root / name,)
+            if candidate.is_file()]
 
 
 def immutable_image_reference(reference: str) -> bool:
@@ -3272,12 +3573,13 @@ def find_python_secrets(tree: ast.AST) -> list[str]:
                     if is_secret_literal(v):
                         add_field(k.value)
         elif isinstance(node, ast.Compare):
-            if isinstance(node.left, ast.Name) and SECRET_FIELD_NAME_RE.search(node.left.id):
-                for comp in node.comparators:
-                    if is_secret_literal(comp):
-                        add_field(node.left.id)
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            pos_args = node.args.args
+            operands = [node.left, *node.comparators]
+            literal = next((value for value in operands if is_secret_literal(value)), None)
+            if literal is not None:
+                for target in operands:
+                    assigned_literal(target, literal)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            pos_args = [*node.args.posonlyargs, *node.args.args]
             defaults = node.args.defaults
             for arg, default in zip(pos_args[-len(defaults):], defaults):
                 if SECRET_FIELD_NAME_RE.search(arg.arg) and is_secret_literal(default):
@@ -4370,6 +4672,61 @@ def standard_adoption_records(active: list[TicketRecord]) -> list[TicketRecord]:
     ]
 
 
+def _record_ticket_dir_and_prefix(root: Path, record: Any) -> tuple[Path | None, str | None]:
+    ticket_dir = getattr(record, "directory", None)
+    if not isinstance(ticket_dir, Path):
+        return None, None
+    resolved_dir = ticket_dir if ticket_dir.is_absolute() else root / ticket_dir
+    try:
+        rel_dir = resolved_dir.resolve().relative_to(root.resolve()).as_posix().rstrip("/")
+    except ValueError:
+        rel_dir = ticket_dir.as_posix().rstrip("/") if not ticket_dir.is_absolute() else None
+    return resolved_dir, (f"{rel_dir}/" if rel_dir else None)
+
+
+def _is_clean_target_head(root: Path, target_ref: str, head: str) -> bool:
+    try:
+        target_sha = git_output(root, ["rev-parse", "--verify", f"{target_ref}^{{commit}}"]).decode().strip()
+        head_sha = git_output(root, ["rev-parse", "--verify", f"{head}^{{commit}}"]).decode().strip()
+        if not target_sha or head_sha != target_sha:
+            return False
+        return not git_output(root, ["status", "--porcelain", "--untracked-files=all"]).strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return False
+
+
+def unlanded_standard_adoption_records(
+    root: Path,
+    active: list[TicketRecord],
+    changed: list[str] | None = None,
+    *,
+    require_clean_target_head: bool = False,
+    head: str = "HEAD",
+) -> list[TicketRecord]:
+    unlanded: list[TicketRecord] = []
+    for record in standard_adoption_records(active):
+        if record.intent is None:
+            continue
+        delivery = record.intent.get("delivery")
+        if not isinstance(delivery, dict):
+            continue
+        ticket_dir, prefix = _record_ticket_dir_and_prefix(root, record)
+        if changed and prefix and any(path.startswith(prefix) for path in changed):
+            unlanded.append(record)
+            continue
+        target_branch = delivery.get("targetBranch")
+        if ticket_dir is not None and isinstance(target_branch, str) and target_branch:
+            target_ref = f"refs/remotes/origin/{target_branch}"
+            if not require_clean_target_head or _is_clean_target_head(root, target_ref, head):
+                try:
+                    if delivery_landed(root, ticket_dir, target_ref):
+                        continue
+                except Exception:
+                    pass
+        unlanded.append(record)
+    return unlanded
+
+
 def load_standard_adoption_evidence(
     root: Path,
     base: str,
@@ -4408,7 +4765,7 @@ def load_standard_adoption_evidence(
     head_hashes = adoption_lock(head_lock_path.read_bytes(), adoption["toRevision"])
     base_managed = {path for path, strategy in base_strategies.items() if strategy == "managed"}
     head_managed = {path for path, strategy in head_strategies.items() if strategy == "managed"}
-    legacy_base = not base_strategies or (set(base_hashes) <= set(base_strategies))
+    legacy_base = base_package_content is None
     if (
         frozenset(base_hashes) not in {frozenset(base_strategies), frozenset(base_managed)}
         and not legacy_base
@@ -4459,11 +4816,15 @@ def verify_managed_base(raw_path, base_content, base_strategies, base_hashes, in
                 )
             consumed_takeovers.add(raw_path)
     elif base_content is not None:
-        if initial:
-            # Installing the standard does not erase target ownership.
-            # A replaced path remains an ordinary implementation change.
-            return False
         observed_digest = content_digest(base_content)
+        if initial:
+            # Installing the standard does not erase target ownership: a
+            # replaced path stays an ordinary implementation change unless the
+            # approved intent explicitly takes over exactly this base content.
+            if takeovers.get(raw_path) != observed_digest:
+                return False
+            consumed_takeovers.add(raw_path)
+            return True
         if takeovers.get(raw_path) != observed_digest:
             raise ValueError(
                 f"new managed target already existed at base without matching takeover digest: {raw_path}"
@@ -4545,8 +4906,11 @@ def atomic_standard_adoption_paths(
     changed: list[str],
     active: list[TicketRecord],
     report: Report,
+    head: str = "HEAD",
 ) -> set[str]:
-    records = standard_adoption_records(active)
+    records = unlanded_standard_adoption_records(
+        root, active, changed, require_clean_target_head=(base is None), head=head,
+    )
     if not records:
         return set()
     evidence_paths = [".governance/manifest.lock.json", ".governance/package-manifest.json"]
@@ -4847,27 +5211,10 @@ def resolve_validation_base(
     if supplied_base is not None:
         return supplied_base
     active = active_records if active_records is not None else active_ticket_records(root, config, records)
-    adoption_records = standard_adoption_records(active)
     # If an adoption ticket's delivery is already landed on its target branch,
     # its prose status remains active only because terminal receipts were not recorded.
     # Exclude landed adoptions so subsequent tickets do not have their validation base poisoned.
-    unlanded_adoptions = []
-    for record in adoption_records:
-        if record.intent is None:
-            continue
-        delivery = record.intent.get("delivery")
-        if not isinstance(delivery, dict):
-            continue
-        ticket_dir = getattr(record, "directory", None)
-        target_branch = delivery.get("targetBranch")
-        if ticket_dir is not None and target_branch:
-            target_ref = f"refs/remotes/origin/{target_branch}"
-            try:
-                if delivery_landed(root, ticket_dir, target_ref):
-                    continue
-            except Exception:
-                pass
-        unlanded_adoptions.append(record)
+    unlanded_adoptions = unlanded_standard_adoption_records(root, active)
     deliveries = [record.intent["delivery"] for record in unlanded_adoptions if record.intent is not None]
     if not deliveries:
         return None
@@ -4884,28 +5231,35 @@ def resolve_validation_base(
 
 
 def check_change_lease(root: Path, report: Report) -> None:
-    candidates = [
-        root / "scripts" / "change_lease_check.py",
-        root / ".governance" / "change_lease_check.py",
-    ]
-    checker = next((path for path in candidates if path.is_file()), None)
-    if checker is None:
+    # The inspected repository is data, not a source of executable validator
+    # code. Use the helper shipped with this particular validator instead.
+    checker = Path(__file__).resolve().with_name("change_lease_check.py")
+    if checker.is_symlink() or not checker.is_file():
+        report.add(
+            "GOV-CHANGE-LEASE-001", "The validator's change-lease checker is missing or not a regular file.",
+            "Restore the complete trusted new-project validator package.",
+        )
         return
     spec = importlib.util.spec_from_file_location("new_project_change_lease_check", checker)
     if spec is None or spec.loader is None:
         report.add(
             "GOV-CHANGE-LEASE-001", "Could not load the managed change-lease checker.",
-            "Restore the managed checker from the pinned new-project package.", [rel(root, checker)],
+            "Restore the managed checker from the pinned new-project package.",
         )
         return
     module = importlib.util.module_from_spec(spec)
     try:
-        spec.loader.exec_module(module)
+        previous_bytecode_policy = sys.dont_write_bytecode
+        try:
+            sys.dont_write_bytecode = True
+            spec.loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = previous_bytecode_policy
         findings = module.validate_repository(root)
     except Exception as error:
         report.add(
             "GOV-CHANGE-LEASE-001", f"Change-lease validation failed closed: {error}",
-            "Repair the managed checker or lease evidence before continuing.", [rel(root, checker)],
+            "Repair the managed checker or lease evidence before continuing.",
         )
         return
     for item in findings:
@@ -4942,29 +5296,36 @@ def compute_git_dirty_digest(root: Path) -> str:
     if not raw:
         return "clean"
 
-    fields = iter(raw.split(b"\0"))
+    if not raw.endswith(b"\0"):
+        return "git-status-failed"
+    fields = iter(raw[:-1].split(b"\0"))
     dirty_files: list[str] = []
     for field in fields:
         if not field:
-            continue
-        path_bytes = field[3:]
-        try:
-            rel_path = path_bytes.decode("utf-8")
-        except UnicodeDecodeError:
-            rel_path = path_bytes.decode("utf-8", errors="replace")
-        dirty_files.append(rel_path)
-        if field[:2] in (b"R ", b"C "):
-            try:
-                dest = next(fields).decode("utf-8", errors="replace")
-                dirty_files.append(dest)
-            except StopIteration:
-                pass
+            return "git-status-failed"
+        if len(field) < 4 or field[2:3] != b" ":
+            return "git-status-failed"
+        dirty_files.append(field[3:].decode("utf-8", errors="surrogateescape"))
+        # Porcelain -z has one additional source pathname for a rename/copy
+        # in either column, including RM, MR and unstaged rename/copy states.
+        if b"R" in field[:2] or b"C" in field[:2]:
+            source = next(fields, b"")
+            if not source:
+                return "git-status-failed"
+            dirty_files.append(source.decode("utf-8", errors="surrogateescape"))
 
     file_hashes: dict[str, str] = {}
     for rel_path in sorted(set(dirty_files)):
+        relative = Path(rel_path)
+        if not relative.parts or relative.anchor or ".." in relative.parts:
+            return "git-status-failed"
         if rel_path.startswith(".subactor/cache/"):
             continue
-        p = root / rel_path
+        # A tracked child may remain in status after its parent directory was
+        # replaced by a link. Disable caching rather than hash its external target.
+        if any((root / parent).is_symlink() for parent in relative.parents if parent != Path(".")):
+            return "git-status-failed"
+        p = root / relative
         if p.is_symlink():
             try:
                 target = os.readlink(p)
@@ -4986,7 +5347,7 @@ def compute_git_dirty_digest(root: Path) -> str:
     hasher = hashlib.sha256()
     hasher.update(raw)
     for k in sorted(file_hashes.keys()):
-        hasher.update(f"\n{k}:{file_hashes[k]}".encode("utf-8"))
+        hasher.update(f"\n{k}:{file_hashes[k]}".encode("utf-8", errors="surrogateescape"))
     return hasher.hexdigest()
 
 
@@ -5069,8 +5430,25 @@ def compute_preflight_cache_key(
     profiles_path: Path | None,
     work_classification_path: Path | None,
 ) -> str | None:
+    # A Git dirty digest cannot bind external ticket input, including SQLite WAL.
+    # Let the ordinary reader recheck its current contents and snapshot pins.
+    if not args.base or any((args.ticket_database, args.ticket_snapshot, args.ticket_snapshot_sha256)):
+        return None
+    try:
+        storage = git_output(root, ["config", "--local", "--get", "new-project.ticketStorage"]).decode().strip()
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 1:
+            return None
+        storage = "files"
+    except (OSError, UnicodeError):
+        return None
+    if storage != "files":
+        return None
+
     head_sha = git_rev_parse(root, args.head or "HEAD")
-    base_sha = git_rev_parse(root, args.base) if args.base else "inferred"
+    base_sha = git_rev_parse(root, args.base)
+    if head_sha.startswith("unresolved:") or base_sha.startswith("unresolved:"):
+        return None
     dirty_digest = compute_git_dirty_digest(root)
     if dirty_digest == "git-status-failed":
         return None
@@ -5222,7 +5600,7 @@ def run_governance_checks(
         if any(path.startswith(f"{rel(root, record.directory).rstrip('/')}/") for path in changed)
     ]
     adoption_paths = atomic_standard_adoption_paths(
-        root, base, changed, changed_active or active, report,
+        root, base, changed, changed_active or active, report, args.head,
     )
     timed_step(report, "load_work_classification", load_work_classification, root, report, args.work_classification)
     timed_step(report, "check_lock", check_lock, root, lock_path, manifest, report)

@@ -1,50 +1,50 @@
 {
   "schema": "semcod.standard-pack-projection/v1",
   "packId": "wellmanifest/worktrees",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "claimedLevel": "S3",
   "source": {
     "repository": "wellmanifest/worktrees",
-    "revision": "d8e91cfe1fa923bf825fa7a4aa0da1c6e84a2a93",
+    "revision": "0be9ad1387bd416fd5c1c6ee68a7b7050d5f2a3e",
     "contract": {
       "path": "models/worktrees.schema.json",
-      "uri": "https://github.com/wellmanifest/worktrees/blob/d8e91cfe1fa923bf825fa7a4aa0da1c6e84a2a93/models/worktrees.schema.json",
-      "sha256": "bb5989c19ee33d9beafa34576ef568ef70384a664ccf763ac2e29dde3a464756"
+      "uri": "https://github.com/wellmanifest/worktrees/blob/0be9ad1387bd416fd5c1c6ee68a7b7050d5f2a3e/models/worktrees.schema.json",
+      "sha256": "6b57184758bdceda5cd5ea98889427af1a762dd0afe801ac8e1279d26ccb2cb8"
     },
     "conformance": {
       "path": "operations/conformance.py",
-      "uri": "https://github.com/wellmanifest/worktrees/blob/d8e91cfe1fa923bf825fa7a4aa0da1c6e84a2a93/operations/conformance.py",
-      "sha256": "fad10912f3b14913cc348880996b636ba0d31ea66a853dd264b53e4e66f17feb"
+      "uri": "https://github.com/wellmanifest/worktrees/blob/0be9ad1387bd416fd5c1c6ee68a7b7050d5f2a3e/operations/conformance.py",
+      "sha256": "106f91e6398564b96d5487dbd981ebb2078d7d366b327400b7d08467fa04c1fd"
     }
   },
   "localBindings": [
     {
       "target": ".governance/worktrees.schema.json",
       "sourceRole": "contract",
-      "sha256": "bb5989c19ee33d9beafa34576ef568ef70384a664ccf763ac2e29dde3a464756"
+      "sha256": "6b57184758bdceda5cd5ea98889427af1a762dd0afe801ac8e1279d26ccb2cb8"
     },
     {
       "target": ".governance/worktree_path_check.py",
       "sourceRole": "conformance",
-      "sha256": "fad10912f3b14913cc348880996b636ba0d31ea66a853dd264b53e4e66f17feb"
+      "sha256": "106f91e6398564b96d5487dbd981ebb2078d7d366b327400b7d08467fa04c1fd"
     }
   ],
   "ciReceipt": {
-    "sha256": "e7bc31c522f1cb1604a92885d5512012893904b5e0f013230cd97358115c3c90",
+    "sha256": "5b53fe9fc6a34052d6fcde2171b8a59eecd0f57778db1da9f2ee3272b7d525a7",
     "snapshot": {
       "schema": "semcod.ci-check-receipt/v1",
       "repository": "wellmanifest/worktrees",
-      "subjectSha": "d8e91cfe1fa923bf825fa7a4aa0da1c6e84a2a93",
+      "subjectSha": "0be9ad1387bd416fd5c1c6ee68a7b7050d5f2a3e",
       "workflowPath": ".github/workflows/ci.yml",
       "workflowSha256": "e4f6588256b808c56a7e7d99fe201959861786f62d8fce9aeb628f852f65a008",
-      "runId": 35432652222,
+      "runId": 41241789616,
       "runAttempt": 1,
       "event": "push",
-      "jobId": 105869865594,
+      "jobId": 124657001782,
       "checkName": "test",
       "conclusion": "success",
-      "completedAt": "2026-09-19T08:41:05Z",
-      "sourceUri": "https://api.github.com/repos/wellmanifest/worktrees/actions/jobs/105869865594"
+      "completedAt": "2026-10-31T21:03:48Z",
+      "sourceUri": "https://api.github.com/repos/wellmanifest/worktrees/actions/jobs/124657001782"
     }
   },
   "protectionReceipt": null

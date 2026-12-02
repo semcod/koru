@@ -6,18 +6,18 @@
   "adoptions": [
     {
       "id": "wellmanifest/new-project",
-      "version": "0.20.119",
-      "revision": "69d9026df6eee0558e73cade67ccfb02b9ec9619",
+      "version": "0.20.166",
+      "revision": "c9bb73ce5ce861e78c26619e36e5b016fda56e2d",
       "model": "protected-conformance",
       "level": "S4",
       "artifacts": [
         {
           "target": ".governance/standard-pack-evidence/new-project.json",
-          "sha256": "b294deddbb20dcec76a565dca5e004f32a0764f72ec521c7b15cd87c0e12164b"
+          "sha256": "a8bab4e066570cec62bbd28b3401189e75e794e46c3e6a7c6787c3a8c0a1f7f4"
         },
         {
           "target": ".governance/standard-packs.json",
-          "sha256": "02419af2fa2bde66e5ccf93ed58061d56db7be12a91b868ea3e5a82c7f0e0910"
+          "sha256": "2b2433af3ad23f09fd1b1ed92aa5d0eab737da4aa63838fa06559f61dd2b655d"
         },
         {
           "target": ".governance/standard_pack_check.py",
@@ -27,23 +27,23 @@
       "evidence": [
         {
           "level": "S0",
-          "uri": "https://github.com/wellmanifest/new-project/blob/69d9026df6eee0558e73cade67ccfb02b9ec9619/governance/standard-packs.json",
-          "sha256": "02419af2fa2bde66e5ccf93ed58061d56db7be12a91b868ea3e5a82c7f0e0910"
+          "uri": "https://github.com/wellmanifest/new-project/blob/c9bb73ce5ce861e78c26619e36e5b016fda56e2d/governance/standard-packs.json",
+          "sha256": "2b2433af3ad23f09fd1b1ed92aa5d0eab737da4aa63838fa06559f61dd2b655d"
         },
         {
           "level": "S1",
-          "uri": "https://github.com/wellmanifest/new-project/blob/69d9026df6eee0558e73cade67ccfb02b9ec9619/scripts/standard_pack_check.py",
+          "uri": "https://github.com/wellmanifest/new-project/blob/c9bb73ce5ce861e78c26619e36e5b016fda56e2d/scripts/standard_pack_check.py",
           "sha256": "e5bee4c152ab295125d0ddd069b2a92a08ecee76e117834e3d47d5a1506ffd86"
         },
         {
           "level": "S2",
-          "uri": "urn:sha256:b294deddbb20dcec76a565dca5e004f32a0764f72ec521c7b15cd87c0e12164b",
-          "sha256": "b294deddbb20dcec76a565dca5e004f32a0764f72ec521c7b15cd87c0e12164b"
+          "uri": "urn:sha256:a8bab4e066570cec62bbd28b3401189e75e794e46c3e6a7c6787c3a8c0a1f7f4",
+          "sha256": "a8bab4e066570cec62bbd28b3401189e75e794e46c3e6a7c6787c3a8c0a1f7f4"
         },
         {
           "level": "S3",
-          "uri": "urn:sha256:fd99422e68920dc2360d831a89ce48f2ab6ed7e812bbb62dc928f75d729cca12",
-          "sha256": "fd99422e68920dc2360d831a89ce48f2ab6ed7e812bbb62dc928f75d729cca12"
+          "uri": "urn:sha256:56a4b4149a43e32747fc9cbdebe160e1692d53490107a8bf797c9a1033e5e32c",
+          "sha256": "56a4b4149a43e32747fc9cbdebe160e1692d53490107a8bf797c9a1033e5e32c"
         },
         {
           "level": "S4",
@@ -129,44 +129,44 @@
     },
     {
       "id": "wellmanifest/worktrees",
-      "version": "0.5.3",
-      "revision": "d8e91cfe1fa923bf825fa7a4aa0da1c6e84a2a93",
+      "version": "0.5.4",
+      "revision": "0be9ad1387bd416fd5c1c6ee68a7b7050d5f2a3e",
       "model": "protected-conformance",
       "level": "S3",
       "artifacts": [
         {
           "target": ".governance/standard-pack-evidence/worktrees.json",
-          "sha256": "e62ea4a94ede4cdf848528d236fdc7b6928d5ae0049089e322b4bf2500fbcab3"
+          "sha256": "5dab46831f7843fd4560ef943cbede46475e1db47987b325cdbfde4c79672627"
         },
         {
           "target": ".governance/worktrees.schema.json",
-          "sha256": "bb5989c19ee33d9beafa34576ef568ef70384a664ccf763ac2e29dde3a464756"
+          "sha256": "6b57184758bdceda5cd5ea98889427af1a762dd0afe801ac8e1279d26ccb2cb8"
         },
         {
           "target": ".governance/worktree_path_check.py",
-          "sha256": "fad10912f3b14913cc348880996b636ba0d31ea66a853dd264b53e4e66f17feb"
+          "sha256": "106f91e6398564b96d5487dbd981ebb2078d7d366b327400b7d08467fa04c1fd"
         }
       ],
       "evidence": [
         {
           "level": "S0",
-          "uri": "https://github.com/wellmanifest/worktrees/blob/d8e91cfe1fa923bf825fa7a4aa0da1c6e84a2a93/models/worktrees.schema.json",
-          "sha256": "bb5989c19ee33d9beafa34576ef568ef70384a664ccf763ac2e29dde3a464756"
+          "uri": "https://github.com/wellmanifest/worktrees/blob/0be9ad1387bd416fd5c1c6ee68a7b7050d5f2a3e/models/worktrees.schema.json",
+          "sha256": "6b57184758bdceda5cd5ea98889427af1a762dd0afe801ac8e1279d26ccb2cb8"
         },
         {
           "level": "S1",
-          "uri": "https://github.com/wellmanifest/worktrees/blob/d8e91cfe1fa923bf825fa7a4aa0da1c6e84a2a93/operations/conformance.py",
-          "sha256": "fad10912f3b14913cc348880996b636ba0d31ea66a853dd264b53e4e66f17feb"
+          "uri": "https://github.com/wellmanifest/worktrees/blob/0be9ad1387bd416fd5c1c6ee68a7b7050d5f2a3e/operations/conformance.py",
+          "sha256": "106f91e6398564b96d5487dbd981ebb2078d7d366b327400b7d08467fa04c1fd"
         },
         {
           "level": "S2",
-          "uri": "urn:sha256:e62ea4a94ede4cdf848528d236fdc7b6928d5ae0049089e322b4bf2500fbcab3",
-          "sha256": "e62ea4a94ede4cdf848528d236fdc7b6928d5ae0049089e322b4bf2500fbcab3"
+          "uri": "urn:sha256:5dab46831f7843fd4560ef943cbede46475e1db47987b325cdbfde4c79672627",
+          "sha256": "5dab46831f7843fd4560ef943cbede46475e1db47987b325cdbfde4c79672627"
         },
         {
           "level": "S3",
-          "uri": "urn:sha256:e7bc31c522f1cb1604a92885d5512012893904b5e0f013230cd97358115c3c90",
-          "sha256": "e7bc31c522f1cb1604a92885d5512012893904b5e0f013230cd97358115c3c90"
+          "uri": "urn:sha256:5b53fe9fc6a34052d6fcde2171b8a59eecd0f57778db1da9f2ee3272b7d525a7",
+          "sha256": "5b53fe9fc6a34052d6fcde2171b8a59eecd0f57778db1da9f2ee3272b7d525a7"
         }
       ]
     },

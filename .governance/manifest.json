@@ -138,6 +138,11 @@
           "clients/**"
         ]
       }
+    },
+    "idleTakeover": {
+      "enabled": true,
+      "idleMinutes": 15,
+      "leaseMinutes": 120
     }
   },
   "delivery": {
@@ -266,7 +271,7 @@
   ],
   "standard": {
     "id": "wellmanifest/new-project",
-    "version": "0.20.119"
+    "version": "0.20.166"
   },
   "ticket": {
     "activeStatuses": [
