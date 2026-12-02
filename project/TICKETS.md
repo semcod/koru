@@ -478,6 +478,7 @@ project analysis or human-owned ticket inputs.
 | **ticket-482** | [`README.md`](./ticket-482/README.md) | - | - | - | - | - |
 | **ticket-483** | [`README.md`](./ticket-483/README.md) | - | - | - | - | - |
 | **ticket-484** | [`README.md`](./ticket-484/README.md) | - | - | - | - | - |
+| **ticket-487** | [`README.md`](./ticket-487/README.md) | - | - | - | - | - |
 | **ticket-489** | [`README.md`](./ticket-489/README.md) | - | - | - | - | - |
 | **ticket-490** | [`README.md`](./ticket-490/README.md) | - | - | - | - | - |
 | **ticket-491** | [`README.md`](./ticket-491/README.md) | - | - | - | - | - |
