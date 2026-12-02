@@ -357,53 +357,6 @@ def bootstrap_preserved_worktrees(root, head):
     return {"inventory": inventory, "preserved": observed}
 
 
-def validate_bootstrap_receipt(root, receipt, head, common):
-    if (receipt.get("schema") != "new-project.bootstrap-adoption/v1"
-            or receipt.get("baseSha") != head or receipt.get("commonGitDir") != common
-            or receipt.get("grantsWriterAuthority") is not False
-            or receipt.get("grantsPublicationAuthority") is not False):
-        raise ObservationError("Bootstrap receipt bindings are invalid")
-    kind = receipt.get("bootstrapKind", "legacy-scaffold")
-    if kind == "fresh":
-        for name in ("manifest.json", "manifest.lock.json", "manifest.base.json", "package-manifest.json"):
-            if git(root, "cat-file", "-e", f"{head}:.governance/{name}", optional=True) is not None:
-                raise ObservationError("Fresh bootstrap cannot replace committed governance")
-    elif kind == "legacy-scaffold":
-        bootstrap_scaffold_at_head(root, head)
-    else:
-        raise ObservationError("Unknown bootstrap kind")
-
-
-def bootstrap_payload_files(root, manifest, receipt, head):
-    lock = read_json(root / ".governance/manifest.lock.json")
-    if (lock.get("standard", {}).get("publicationStatus") != "published"
-            or lock.get("standard", {}).get("sourceRevision") != receipt.get("sourceRevision")):
-        raise ObservationError("Bootstrap requires a published adoption lock")
-    package = read_json(root / ".governance/package-manifest.json")
-    admissible = {item["target"] for item in package["files"]}
-    admissible.update({".gitignore", ".governance/manifest.lock.json"})
-    for rel in manifest.get("requiredFiles", []):
-        if git(root, "cat-file", "-e", f"{head}:{rel}", optional=True) is None:
-            admissible.add(rel)
-    files = receipt.get("files")
-    if not isinstance(files, dict) or not files or set(files) - admissible:
-        raise ObservationError("Bootstrap receipt includes paths outside adoption")
-    if not set(lock["managedFiles"]).issubset(files):
-        raise ObservationError("Bootstrap receipt omits managed files")
-    return files, lock["managedFiles"]
-
-
-def verify_bootstrap_files(root, files, managed):
-    for rel, checksum in files.items():
-        patterns([rel])
-        path = root / rel
-        if (any(p.is_symlink() for p in (path, *path.parents)) or not path.is_file()
-                or not re.fullmatch(r"[0-9a-f]{64}", str(checksum))
-                or hashlib.sha256(path.read_bytes()).hexdigest() != checksum
-                or (rel in managed and managed[rel] != checksum)):
-            raise ObservationError("Bootstrap payload changed or is not installed")
-
-
 def bootstrap_owned_paths(root, manifest, expected_digest):
     """A first allocator may acknowledge only exact installer-owned bytes.
 
@@ -419,7 +372,20 @@ def bootstrap_owned_paths(root, manifest, expected_digest):
     receipt = read_json(receipt_path)
     head = git(root, "rev-parse", "HEAD").strip()
     common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
-    validate_bootstrap_receipt(root, receipt, head, common)
+    if (receipt.get("schema") != "new-project.bootstrap-adoption/v1"
+            or receipt.get("baseSha") != head or receipt.get("commonGitDir") != common
+            or receipt.get("grantsWriterAuthority") is not False
+            or receipt.get("grantsPublicationAuthority") is not False):
+        raise ObservationError("Bootstrap receipt bindings are invalid")
+    kind = receipt.get("bootstrapKind", "legacy-scaffold")
+    if kind == "fresh":
+        for name in ("manifest.json", "manifest.lock.json", "manifest.base.json", "package-manifest.json"):
+            if git(root, "cat-file", "-e", f"{head}:.governance/{name}", optional=True) is not None:
+                raise ObservationError("Fresh bootstrap cannot replace committed governance")
+    elif kind == "legacy-scaffold":
+        bootstrap_scaffold_at_head(root, head)
+    else:
+        raise ObservationError("Unknown bootstrap kind")
     high_water = Path(common) / "new-project-ticket-high-water"
     if high_water.exists() or high_water.is_symlink():
         raise ObservationError("Bootstrap acknowledgement is first-allocation only")
@@ -428,9 +394,32 @@ def bootstrap_owned_paths(root, manifest, expected_digest):
     # Both routes preserve exact committed historical carriers; the allocator
     # reserves the new identity above their high-water IDs.
     unchanged_committed_legacy_carriers(root, head)
-    files, managed = bootstrap_payload_files(root, manifest, receipt, head)
+    lock = read_json(root / ".governance/manifest.lock.json")
+    if (lock.get("standard", {}).get("publicationStatus") != "published"
+            or lock.get("standard", {}).get("sourceRevision") != receipt.get("sourceRevision")):
+        raise ObservationError("Bootstrap requires a published adoption lock")
+    package = read_json(root / ".governance/package-manifest.json")
+    admissible = {item["target"] for item in package["files"]}
+    admissible.update({".gitignore", ".governance/manifest.lock.json"})
+    for rel in manifest.get("requiredFiles", []):
+        if git(root, "cat-file", "-e", f"{head}:{rel}", optional=True) is None:
+            admissible.add(rel)
+    files = receipt.get("files")
+    if not isinstance(files, dict) or not files or set(files) - admissible:
+        raise ObservationError("Bootstrap receipt includes paths outside adoption")
+    if not set(lock["managedFiles"]).issubset(files):
+        raise ObservationError("Bootstrap receipt omits managed files")
+    def verify_bootstrap_files():
+        for rel, checksum in files.items():
+            patterns([rel])
+            path = root / rel
+            if (any(p.is_symlink() for p in (path, *path.parents)) or not path.is_file()
+                    or not re.fullmatch(r"[0-9a-f]{64}", str(checksum))
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != checksum
+                    or (rel in lock["managedFiles"] and lock["managedFiles"][rel] != checksum)):
+                raise ObservationError("Bootstrap payload changed or is not installed")
 
-    verify_bootstrap_files(root, files, managed)
+    verify_bootstrap_files()
     if (git(root, "rev-parse", "HEAD").strip() != head
             or bootstrap_historical_refs(root, head) != historical_refs
             or bootstrap_preserved_worktrees(root, head) != preserved_worktrees
@@ -439,7 +428,7 @@ def bootstrap_owned_paths(root, manifest, expected_digest):
     _, final_digest, final_dirty = dirty_observation(root)
     if final_digest != expected_digest or final_dirty != dirty:
         raise ObservationError("Bootstrap changed during admission")
-    verify_bootstrap_files(root, files, managed)
+    verify_bootstrap_files()
     return set(final_dirty).intersection(files)
 
 

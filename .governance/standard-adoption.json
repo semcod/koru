@@ -6,14 +6,14 @@
   "adoptions": [
     {
       "id": "wellmanifest/new-project",
-      "version": "0.20.168",
-      "revision": "b7d2de9ad8d1e993262d99cd92d89dfede23a116",
+      "version": "0.20.166",
+      "revision": "c9bb73ce5ce861e78c26619e36e5b016fda56e2d",
       "model": "protected-conformance",
       "level": "S4",
       "artifacts": [
         {
           "target": ".governance/standard-pack-evidence/new-project.json",
-          "sha256": "eeb7a5ed7b2cd8e887ceabf060929cedd238442bd2e3e98ba1195aa957b0dbc0"
+          "sha256": "a8bab4e066570cec62bbd28b3401189e75e794e46c3e6a7c6787c3a8c0a1f7f4"
         },
         {
           "target": ".governance/standard-packs.json",
@@ -27,23 +27,23 @@
       "evidence": [
         {
           "level": "S0",
-          "uri": "https://github.com/wellmanifest/new-project/blob/b7d2de9ad8d1e993262d99cd92d89dfede23a116/governance/standard-packs.json",
+          "uri": "https://github.com/wellmanifest/new-project/blob/c9bb73ce5ce861e78c26619e36e5b016fda56e2d/governance/standard-packs.json",
           "sha256": "2b2433af3ad23f09fd1b1ed92aa5d0eab737da4aa63838fa06559f61dd2b655d"
         },
         {
           "level": "S1",
-          "uri": "https://github.com/wellmanifest/new-project/blob/b7d2de9ad8d1e993262d99cd92d89dfede23a116/scripts/standard_pack_check.py",
+          "uri": "https://github.com/wellmanifest/new-project/blob/c9bb73ce5ce861e78c26619e36e5b016fda56e2d/scripts/standard_pack_check.py",
           "sha256": "e5bee4c152ab295125d0ddd069b2a92a08ecee76e117834e3d47d5a1506ffd86"
         },
         {
           "level": "S2",
-          "uri": "urn:sha256:eeb7a5ed7b2cd8e887ceabf060929cedd238442bd2e3e98ba1195aa957b0dbc0",
-          "sha256": "eeb7a5ed7b2cd8e887ceabf060929cedd238442bd2e3e98ba1195aa957b0dbc0"
+          "uri": "urn:sha256:a8bab4e066570cec62bbd28b3401189e75e794e46c3e6a7c6787c3a8c0a1f7f4",
+          "sha256": "a8bab4e066570cec62bbd28b3401189e75e794e46c3e6a7c6787c3a8c0a1f7f4"
         },
         {
           "level": "S3",
-          "uri": "urn:sha256:91462c3093b37b93b88d9689dbfb324f8683f4c1d45322ba25f80a2f41d02f85",
-          "sha256": "91462c3093b37b93b88d9689dbfb324f8683f4c1d45322ba25f80a2f41d02f85"
+          "uri": "urn:sha256:56a4b4149a43e32747fc9cbdebe160e1692d53490107a8bf797c9a1033e5e32c",
+          "sha256": "56a4b4149a43e32747fc9cbdebe160e1692d53490107a8bf797c9a1033e5e32c"
         },
         {
           "level": "S4",

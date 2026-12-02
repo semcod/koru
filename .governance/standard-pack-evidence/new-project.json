@@ -1,19 +1,19 @@
 {
   "schema": "semcod.standard-pack-projection/v1",
   "packId": "wellmanifest/new-project",
-  "version": "0.20.168",
+  "version": "0.20.166",
   "claimedLevel": "S4",
   "source": {
     "repository": "wellmanifest/new-project",
-    "revision": "b7d2de9ad8d1e993262d99cd92d89dfede23a116",
+    "revision": "c9bb73ce5ce861e78c26619e36e5b016fda56e2d",
     "contract": {
       "path": "governance/standard-packs.json",
-      "uri": "https://github.com/wellmanifest/new-project/blob/b7d2de9ad8d1e993262d99cd92d89dfede23a116/governance/standard-packs.json",
+      "uri": "https://github.com/wellmanifest/new-project/blob/c9bb73ce5ce861e78c26619e36e5b016fda56e2d/governance/standard-packs.json",
       "sha256": "2b2433af3ad23f09fd1b1ed92aa5d0eab737da4aa63838fa06559f61dd2b655d"
     },
     "conformance": {
       "path": "scripts/standard_pack_check.py",
-      "uri": "https://github.com/wellmanifest/new-project/blob/b7d2de9ad8d1e993262d99cd92d89dfede23a116/scripts/standard_pack_check.py",
+      "uri": "https://github.com/wellmanifest/new-project/blob/c9bb73ce5ce861e78c26619e36e5b016fda56e2d/scripts/standard_pack_check.py",
       "sha256": "e5bee4c152ab295125d0ddd069b2a92a08ecee76e117834e3d47d5a1506ffd86"
     }
   },
@@ -30,21 +30,21 @@
     }
   ],
   "ciReceipt": {
-    "sha256": "91462c3093b37b93b88d9689dbfb324f8683f4c1d45322ba25f80a2f41d02f85",
+    "sha256": "56a4b4149a43e32747fc9cbdebe160e1692d53490107a8bf797c9a1033e5e32c",
     "snapshot": {
       "schema": "semcod.ci-check-receipt/v1",
       "repository": "wellmanifest/new-project",
-      "subjectSha": "b7d2de9ad8d1e993262d99cd92d89dfede23a116",
+      "subjectSha": "c9bb73ce5ce861e78c26619e36e5b016fda56e2d",
       "workflowPath": ".github/workflows/ci.yml",
-      "workflowSha256": "d28ba7156955e7da7d2c356199edd962a80fd0020ee9eaee5f529582d157f88c",
-      "runId": 45733673661,
+      "workflowSha256": "496e5a00952262eeb10f945e80c05a84dd784bb188f5780ab8c2300dba32619c",
+      "runId": 44845788568,
       "runAttempt": 1,
       "event": "push",
-      "jobId": 139621623589,
+      "jobId": 136665040965,
       "checkName": "test",
       "conclusion": "success",
-      "completedAt": "2026-11-26T01:21:43Z",
-      "sourceUri": "https://api.github.com/repos/wellmanifest/new-project/actions/jobs/139621623589"
+      "completedAt": "2026-11-21T00:58:43Z",
+      "sourceUri": "https://api.github.com/repos/wellmanifest/new-project/actions/jobs/136665040965"
     }
   },
   "protectionReceipt": {

@@ -1,7 +1,7 @@
 {
   "schema": "new-project.intent/v3",
   "ticket": "ticket-492",
-  "summary": "Adopt new-project 0.20.168 and enable idle takeover",
+  "summary": "Adopt new-project 0.20.166 and enable idle takeover",
   "workstream": "governance",
   "classification": {
     "kind": "SERVICE",
@@ -17,7 +17,6 @@
     ".github/workflows/new-project-branch-hygiene.yml",
     ".governance/AGENT_DECISIONS.md",
     ".governance/agent_host_check.py",
-    ".governance/bootstrap_adoption_split.py",
     ".governance/bootstrap_packaging_scope.py",
     ".governance/branch_intent_reconciliation.py",
     ".governance/branch_lifecycle_check.py",
@@ -67,10 +66,7 @@
     ".governance/standard-pack-evidence/new-project.json",
     ".governance/standard-pack-evidence/worktrees.json",
     ".governance/standard-packs.json",
-    ".governance/terminal-receipt-registry.schema.json",
     ".governance/terminal_lease_release.py",
-    ".governance/ticket-activity.json",
-    ".governance/ticket-activity.schema.json",
     ".governance/ticket-allocation-receipt.schema.json",
     ".governance/ticket-allocation-request.schema.json",
     ".governance/ticket-allocation.schema.json",
@@ -102,7 +98,7 @@
   "delivery": {
     "acceptedBaseSha": "a287e8edb235713c13b7495ea4bd13b4b38451e9",
     "targetBranch": "main",
-    "outcome": "Adopt published wellmanifest/new-project 0.20.168 via official goal governance adopt, enable coordination.idleTakeover (15/120 min) in .governance/manifest.json, and synchronize standard-pack conformance evidence.",
+    "outcome": "Adopt published wellmanifest/new-project 0.20.166 via official goal governance adopt, enable coordination.idleTakeover (15/120 min) in .governance/manifest.json, and synchronize standard-pack conformance evidence without breaking the base 0.20.161 ticket-activity contract.",
     "nonGoals": [
       "No application runtime behavior changes.",
       "No manual editing of lock digests outside goal/projection tooling.",
@@ -113,7 +109,7 @@
     "standardAdoption": {
       "sourceRepository": "wellmanifest/new-project",
       "fromRevision": "07d2cf4c34ea308929a6a2c78497f20901a58b3e",
-      "toRevision": "b7d2de9ad8d1e993262d99cd92d89dfede23a116"
+      "toRevision": "c9bb73ce5ce861e78c26619e36e5b016fda56e2d"
     },
     "budgets": {
       "maxAffectedComponents": 1,
@@ -123,7 +119,7 @@
     },
     "architecture": {
       "status": "accepted",
-      "decision": "Install immutable new-project 0.20.168 managed package via goal, enable target-owned coordination.idleTakeover, and bind verified upstream CI receipts in .governance/standard-pack-evidence/ and .governance/standard-adoption.json.",
+      "decision": "Install immutable new-project 0.20.166 managed package via goal, enable target-owned coordination.idleTakeover, and bind verified upstream CI receipts in .governance/standard-pack-evidence/ and .governance/standard-adoption.json.",
       "components": [
         {
           "name": "immutable-standard-adoption",
@@ -133,7 +129,6 @@
             ".github/workflows/new-project-branch-hygiene.yml",
             ".governance/AGENT_DECISIONS.md",
             ".governance/agent_host_check.py",
-            ".governance/bootstrap_adoption_split.py",
             ".governance/bootstrap_packaging_scope.py",
             ".governance/branch_intent_reconciliation.py",
             ".governance/branch_lifecycle_check.py",
@@ -183,10 +178,7 @@
             ".governance/standard-pack-evidence/new-project.json",
             ".governance/standard-pack-evidence/worktrees.json",
             ".governance/standard-packs.json",
-            ".governance/terminal-receipt-registry.schema.json",
             ".governance/terminal_lease_release.py",
-            ".governance/ticket-activity.json",
-            ".governance/ticket-activity.schema.json",
             ".governance/ticket-allocation-receipt.schema.json",
             ".governance/ticket-allocation-request.schema.json",
             ".governance/ticket-allocation.schema.json",
@@ -216,7 +208,7 @@
         {
           "component": "immutable-standard-adoption",
           "kind": "component-local-state",
-          "description": "Immutable standard package 0.20.168, idle takeover policy, and verified standard-pack projection receipts"
+          "description": "Immutable standard package 0.20.166, idle takeover policy, and verified standard-pack projection receipts"
         }
       ],
       "ui": {

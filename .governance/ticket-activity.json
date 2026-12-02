@@ -14,10 +14,6 @@
     "no-change": {
       "verification": "git-ancestry",
       "releasesReservation": true
-    },
-    "cancelled": {
-      "verification": "owner-decision",
-      "releasesReservation": true
     }
   },
   "unsupportedOutcomePolicy": "remain-active"
