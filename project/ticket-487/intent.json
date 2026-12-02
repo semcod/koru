@@ -20,5 +20,62 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "a94dd4994379ac2bf4b527a8d9a1dcea65ba527f",
+    "targetBranch": "main",
+    "outcome": "Restore locked Koru development and quality installations on both supported Python versions.",
+    "nonGoals": [
+      "Upgrading registry packages or changing supported Python versions."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Read the Koru editable version from project metadata and update only its existing uv.lock entry. Preserve environment markers, dependency versions and artifact hashes.",
+      "components": [
+        {
+          "name": "Koru project lock",
+          "paths": [
+            "uv.lock"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the lockfile change together with the corresponding package version if the release is rolled back."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv lock --check --offline --python 3.12",
+          "uv lock --check --offline --python 3.13"
+        ],
+        "evidence": "Each offline lock check resolved 240 packages."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "uv sync --locked --extra dev --extra quality --python 3.12",
+          "uv sync --locked --extra dev --extra quality --python 3.13",
+          "uv pip check"
+        ],
+        "evidence": "Separate fresh environments installed 172 and 173 packages respectively. A subsequent offline locked sync and compatibility check passed in each."
+      }
+    ]
+  }
 }

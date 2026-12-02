@@ -20,8 +20,8 @@
     "package:all": "npm run sync-shared && npm run package --workspaces --if-present"
   },
   "wellmanifest": {
-    "standard": "0.20.119",
-    "revision": "07d2cf4c34ea308929a6a2c78497f20901a58b3e",
+    "standard": "0.20.166",
+    "revision": "c9bb73ce5ce861e78c26619e36e5b016fda56e2d",
     "gate": "project/governance-check.sh"
   },
   "author": {
