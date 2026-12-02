@@ -1,19 +1,19 @@
 {
   "schema": "semcod.standard-pack-projection/v1",
   "packId": "wellmanifest/new-project",
-  "version": "0.20.119",
+  "version": "0.20.168",
   "claimedLevel": "S4",
   "source": {
     "repository": "wellmanifest/new-project",
-    "revision": "69d9026df6eee0558e73cade67ccfb02b9ec9619",
+    "revision": "b7d2de9ad8d1e993262d99cd92d89dfede23a116",
     "contract": {
       "path": "governance/standard-packs.json",
-      "uri": "https://github.com/wellmanifest/new-project/blob/69d9026df6eee0558e73cade67ccfb02b9ec9619/governance/standard-packs.json",
-      "sha256": "02419af2fa2bde66e5ccf93ed58061d56db7be12a91b868ea3e5a82c7f0e0910"
+      "uri": "https://github.com/wellmanifest/new-project/blob/b7d2de9ad8d1e993262d99cd92d89dfede23a116/governance/standard-packs.json",
+      "sha256": "2b2433af3ad23f09fd1b1ed92aa5d0eab737da4aa63838fa06559f61dd2b655d"
     },
     "conformance": {
       "path": "scripts/standard_pack_check.py",
-      "uri": "https://github.com/wellmanifest/new-project/blob/69d9026df6eee0558e73cade67ccfb02b9ec9619/scripts/standard_pack_check.py",
+      "uri": "https://github.com/wellmanifest/new-project/blob/b7d2de9ad8d1e993262d99cd92d89dfede23a116/scripts/standard_pack_check.py",
       "sha256": "e5bee4c152ab295125d0ddd069b2a92a08ecee76e117834e3d47d5a1506ffd86"
     }
   },
@@ -21,7 +21,7 @@
     {
       "target": ".governance/standard-packs.json",
       "sourceRole": "contract",
-      "sha256": "02419af2fa2bde66e5ccf93ed58061d56db7be12a91b868ea3e5a82c7f0e0910"
+      "sha256": "2b2433af3ad23f09fd1b1ed92aa5d0eab737da4aa63838fa06559f61dd2b655d"
     },
     {
       "target": ".governance/standard_pack_check.py",
@@ -30,21 +30,21 @@
     }
   ],
   "ciReceipt": {
-    "sha256": "fd99422e68920dc2360d831a89ce48f2ab6ed7e812bbb62dc928f75d729cca12",
+    "sha256": "91462c3093b37b93b88d9689dbfb324f8683f4c1d45322ba25f80a2f41d02f85",
     "snapshot": {
       "schema": "semcod.ci-check-receipt/v1",
       "repository": "wellmanifest/new-project",
-      "subjectSha": "69d9026df6eee0558e73cade67ccfb02b9ec9619",
+      "subjectSha": "b7d2de9ad8d1e993262d99cd92d89dfede23a116",
       "workflowPath": ".github/workflows/ci.yml",
-      "workflowSha256": "36dff68b3c78be4a1f38f013bf95e269152184964eac50277ca090b78b959a14",
-      "runId": 39834685807,
+      "workflowSha256": "d28ba7156955e7da7d2c356199edd962a80fd0020ee9eaee5f529582d157f88c",
+      "runId": 45733673661,
       "runAttempt": 1,
-      "event": "pull_request",
-      "jobId": 120019767034,
+      "event": "push",
+      "jobId": 139621623589,
       "checkName": "test",
       "conclusion": "success",
-      "completedAt": "2026-10-22T18:58:49Z",
-      "sourceUri": "https://api.github.com/repos/wellmanifest/new-project/actions/jobs/120019767034"
+      "completedAt": "2026-11-26T01:21:43Z",
+      "sourceUri": "https://api.github.com/repos/wellmanifest/new-project/actions/jobs/139621623589"
     }
   },
   "protectionReceipt": {

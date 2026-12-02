@@ -313,8 +313,8 @@ markers = [
 ]
 
 [tool.wellmanifest]
-standard = "0.20.119"
-revision = "07d2cf4c34ea308929a6a2c78497f20901a58b3e"
+standard = "0.20.168"
+revision = "b7d2de9ad8d1e993262d99cd92d89dfede23a116"
 gate = "project/governance-check.sh"
 
 [tool.ruff]

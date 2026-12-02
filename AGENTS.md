@@ -49,7 +49,7 @@ files until a repository's protected CI adoption canary succeeds.
 This target repository follows `wellmanifest/new-project` policy-as-code.
 
 HOME vs ADOPT: wellmanifest owns standards; product CLI/daemons HOME in
-`subactor`, `semcod` or `paxlet-com`. "w ramach wellmanifest" means ADOPT packs such as
+`subactor`, `semcod`, `paxlet-com` or `dockuri`. "w ramach wellmanifest" means ADOPT packs such as
 `wellmanifest/{new-project,dsl,logs}`, not HOME wellmanifest. For
 SERVICE/FEATURE that create a repo, fill `intent.json` `placement`
 (`home`, `shape`, `runtimeOwner`, `adopt`) in WAIT_FOR_APPROVAL.
@@ -64,6 +64,16 @@ authorized work, read-only assistance, accepted fenced handoff or serialization.
 A new ticket needs a free scope and WIP capacity. Recheck owner, intent, current
 state and controller fencing before writing. `--force-new` is not a bypass.
 Unknown ownership or remote/independent-clone state must not be guessed.
+Run `.governance/idle_takeover.py observe` and read
+`.subactor/cache/autonomy-board.md` (owner, idle time, canonical worktree path
+and links to project, branch, README, PR and issues for every ticket). A ticket
+with no activity for `coordination.idleTakeover.idleMinutes` is
+`IDLE_TAKEOVER_ELIGIBLE`; continue it only through `idle_takeover.py takeover`
+(`GOV-IDLE-TAKEOVER`). Take the ticket, branch, `worktreePath`, `leasePath` and
+`writerEnvironment` only from that JSON result and work only inside
+`<primaryCheckout>/.worktrees/<ticket>--<slug>` (wellmanifest/worktrees v5):
+never create, move or hand-write a worktree or lease, never treat a linked
+worktree as the primary checkout, and stop on the first non-zero exit.
 
 1. Read `.governance/manifest.json`, `TODO.md`, `project/TICKETS.md` and the
    active ticket.
@@ -328,4 +338,11 @@ Review and publication retain the declared WIP limits. Cleanup requires
 verified integration, released ownership, and an exact-path audit of dirty
 state and HEAD reachability. Preserve unknown or unique data; never force
 removal merely to clear a governance lock.
+
+When CI, OneDev, Validator or controllers fail or stall, an authenticated
+human owner may steer manually and merge directly
+(`wellmanifest/merge@95f3cd62`, `wellmanifest/autonomy@22a04550`). Never
+auto-revert human manual merges; record them distinctly as
+`manual-owner-override` (never as `autonomous-validator-proof`). This
+human-owner exception never grants an AI agent review or merge authority.
 <!-- wellmanifest:protected-delivery:end -->
