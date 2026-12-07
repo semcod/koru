@@ -1,0 +1,80 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-497",
+  "summary": "Run full CI workflow with uv sync --frozen --extra quality",
+  "workstream": "infrastructure",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-497/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    ".github/workflows/ci.yml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "targetBranch": "main",
+    "acceptedBaseSha": "b65ba3196b8da0fa457d1cec6fcd6244e16926f0",
+    "outcome": "Run .github/workflows/ci.yml using uv lock --check --no-sources and uv sync --frozen --extra quality so CI includes uv and locked protobuf/dev/import-linter dependencies matching uv.lock.",
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Install uv in CI, verify uv.lock --check --no-sources, and execute ruff, lint-imports, and pytest via uv run --frozen --no-sync after uv sync --frozen --extra quality.",
+      "components": [
+        {
+          "name": "Koru GitHub CI workflow",
+          "paths": [
+            ".github/workflows/ci.yml"
+          ]
+        }
+      ],
+      "interfaceChanges": [],
+      "responsibilityChanges": false,
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit on main."
+    },
+    "runtimeDependencies": [],
+    "nonGoals": [
+      "Modifying production Python source, uv.lock, or PR governance workflows."
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv lock --check --no-sources",
+          "python -m pytest -q tests/test_distribution_namespace_ownership.py tests/test_namespace_pair_conformance.py tests/test_koru_queue_argv.py tests/test_mcp_server.py tests/test_planfile_queue.py tests/test_queue_cli_helpers.py"
+        ],
+        "evidence": "ci.yml YAML validates, uv.lock parity check passes, and distribution/namespace/OneDev suites pass."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh",
+          "wellman check"
+        ],
+        "evidence": "Governance check and Wellman standards check both pass with 0 errors."
+      }
+    ]
+  }
+}
