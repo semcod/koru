@@ -170,6 +170,7 @@ def test_pytest_verification_allows_loopback_http_while_blocking_unix_sockets():
     cache.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=cache) as temporary:
         project = Path(temporary)
+        (project / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
         test_file = project / "test_local_http.py"
         test_file.write_text(
             "import http.server, socket, threading, urllib.request\n"

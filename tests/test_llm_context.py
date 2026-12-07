@@ -50,8 +50,13 @@ def _llm_ticket(**overrides) -> dict:
         "inputs": {
             "prompt": "Describe the architecture of this project.",
             "llm_model": "openai/gpt-4o-mini",
+            "expect_files_changed": False,
         },
     }
+    if "inputs" in overrides and isinstance(overrides["inputs"], dict):
+        merged_inputs = dict(overrides.pop("inputs"))
+        merged_inputs.setdefault("expect_files_changed", False)
+        ticket["inputs"] = merged_inputs
     ticket.update(overrides)
     return ticket
 

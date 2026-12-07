@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass
 from types import ModuleType, SimpleNamespace
 
-from koru.queue.context import build_project_context
+from koru.queue.context import DEFAULT_MAX_CONTEXT_CHARS, build_project_context
 from korullm import run_cursor_llm
 
 
@@ -29,7 +29,7 @@ class _Route:
                     {"id": "fast", "value": "false"},
                 ],
             },
-            "api_key": "cursor-test-key",
+            "api_key": "test-cursor-key",
         }
 
 
@@ -87,7 +87,7 @@ def _install_fakes(monkeypatch, *, wait_seconds: float = 0.0):
     monkeypatch.setitem(sys.modules, "cursor_sdk", cursor_sdk)
 
     subllm = ModuleType("subllm")
-    subllm.merged_environment = lambda *, cwd: {"CURSOR_API_KEY": "cursor-test-key"}
+    subllm.merged_environment = lambda *, cwd: {"CURSOR_API_KEY": "test-cursor-key"}
     subllm.resolve = lambda *args, **kwargs: _Route()
     monkeypatch.setitem(sys.modules, "subllm", subllm)
     return captured
@@ -142,15 +142,24 @@ def test_cursor_transport_cancels_timed_out_run(tmp_path, monkeypatch):
     assert captured["run"].cancelled is True
 
 
-def test_project_context_has_no_default_character_cap(tmp_path):
+def test_project_context_truncates_by_default_and_allows_explicit_uncapped(tmp_path):
     content = "x = 1\n" * 10_000
     (tmp_path / "large.py").write_text(content, encoding="utf-8")
 
-    result = build_project_context(
+    default_result = build_project_context(
         tmp_path,
         {"prompt": "analyse", "context_files": ["large.py"]},
     )
 
-    assert result is not None
-    assert result.truncated is False
-    assert content in result.text
+    assert default_result is not None
+    assert default_result.truncated is True
+    assert len(default_result.text) <= DEFAULT_MAX_CONTEXT_CHARS
+
+    uncapped_result = build_project_context(
+        tmp_path,
+        {"prompt": "analyse", "context_files": ["large.py"], "max_context_chars": 0},
+    )
+
+    assert uncapped_result is not None
+    assert uncapped_result.truncated is False
+    assert content in uncapped_result.text

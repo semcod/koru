@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 
 from koru.autonomy import execution_plan as execution
+from koru.autonomy import execution_plan_selection as execution_selection
+from koru.autonomy import execution_plan_steps as execution_steps
 from koru.work import llm_provenance
 
 
@@ -12,10 +14,13 @@ from koru.work import llm_provenance
 def queued(monkeypatch, tmp_path):
     ticket = {"id": "TASK-1", "name": " Work ", "files": ["src/a.py"]}
     monkeypatch.setattr(execution, "load_autonomy_strategy", lambda p: {"id": "test"})
-    monkeypatch.setattr(execution, "build_strategy_heuristics", lambda p: {})
-    monkeypatch.setattr(execution, "_open_refactor_tickets", lambda p: [ticket, {"id": "TASK-2"}])
-    monkeypatch.setattr(execution, "_count_skipped_complete", lambda p: 0)
-    monkeypatch.setattr(execution, "sprint_ticket_status_summary", lambda p: {})
+    monkeypatch.setattr(execution_selection, "build_strategy_heuristics", lambda p: {})
+    monkeypatch.setattr(execution_selection, "_open_refactor_tickets", lambda p: [ticket, {"id": "TASK-2"}])
+    monkeypatch.setattr(execution_selection, "_count_skipped_complete", lambda p: 0)
+    monkeypatch.setattr(execution_selection, "sprint_ticket_status_summary", lambda p: {})
+    monkeypatch.setattr(execution_selection, "find_pending_prs", lambda p: [])
+    monkeypatch.setattr(execution_selection, "find_pending_worktrees", lambda p: [])
+    monkeypatch.setattr(execution_steps, "resolve_ticket_repo", lambda p, t: str(tmp_path / "repo"))
     monkeypatch.setattr(execution, "resolve_ticket_repo", lambda p, t: str(tmp_path / "repo"))
 
     def unavailable(*args):
@@ -28,14 +33,14 @@ def queued(monkeypatch, tmp_path):
 @pytest.mark.parametrize(("profile_id", "expected_id"), [("chosen", "chosen"), (None, "generic")])
 def test_matched_profile_uses_first_ticket_and_resolved_repo(queued, monkeypatch, tmp_path, profile_id, expected_id):
     profile = {"workflow": []}
-    monkeypatch.setattr(execution, "_select_profile", lambda t, p: (profile_id, profile))
+    monkeypatch.setattr(execution_steps, "select_profile", lambda t, p: (profile_id, profile))
     calls = []
 
     def workflow(selected, **kwargs):
         calls.append((selected, kwargs))
         return [execution.ExecutionStep("step", "test", "test", profile_id=kwargs["profile_id"])]
 
-    monkeypatch.setattr(execution, "_workflow_steps", workflow)
+    monkeypatch.setattr(execution_steps, "workflow_steps", workflow)
     plan = execution.compile_execution_plan(tmp_path)
     assert plan.selected_ticket is queued
     assert plan.phase == "planfile_queue"
@@ -56,10 +61,10 @@ def test_matched_profile_uses_first_ticket_and_resolved_repo(queued, monkeypatch
 
 def test_fallback_profile_is_used_only_for_missing_match(queued, monkeypatch, tmp_path):
     fallback = {"workflow": []}
-    monkeypatch.setattr(execution, "_select_profile", lambda t, p: (None, None))
+    monkeypatch.setattr(execution_steps, "select_profile", lambda t, p: (None, None))
     monkeypatch.setattr(
-        execution,
-        "_load_task_profiles",
+        execution_steps,
+        "load_task_profiles",
         lambda: {
             "defaults": {"fallback_profile": "fallback"},
             "profiles": {"fallback": fallback},
@@ -67,7 +72,7 @@ def test_fallback_profile_is_used_only_for_missing_match(queued, monkeypatch, tm
     )
     calls = []
     monkeypatch.setattr(
-        execution, "_workflow_steps", lambda profile, **kwargs: calls.append((profile, kwargs["profile_id"])) or []
+        execution_steps, "workflow_steps", lambda profile, **kwargs: calls.append((profile, kwargs["profile_id"])) or []
     )
     plan = execution.compile_execution_plan(tmp_path)
     assert calls == [(fallback, "fallback")]
@@ -77,10 +82,10 @@ def test_fallback_profile_is_used_only_for_missing_match(queued, monkeypatch, tm
 
 @pytest.mark.parametrize("fallback", [None, "invalid"])
 def test_missing_usable_profile_builds_manual_ticket_step(queued, monkeypatch, tmp_path, fallback):
-    monkeypatch.setattr(execution, "_select_profile", lambda t, p: (None, None))
+    monkeypatch.setattr(execution_steps, "select_profile", lambda t, p: (None, None))
     monkeypatch.setattr(
-        execution,
-        "_load_task_profiles",
+        execution_steps,
+        "load_task_profiles",
         lambda: {
             "profiles": {"god_module_split": fallback},
         },
