@@ -348,6 +348,11 @@ def _sync_spy(monkeypatch, returncode=0, failure=None):
 
 
 def _configure_sync(root, monkeypatch, batch, ticket_ids=("GITHUB-12",)):
+    exclude = root / ".git" / "info" / "exclude"
+    existing = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+    if ".planfile/" not in existing.splitlines():
+        prefix = "" if not existing or existing.endswith("\n") else "\n"
+        exclude.write_text(existing + prefix + ".planfile/\n", encoding="utf-8")
     planfile_dir = root / ".planfile"
     planfile_dir.mkdir(parents=True, exist_ok=True)
     (planfile_dir / "github.planfile.yaml").write_text("sync: true\n")

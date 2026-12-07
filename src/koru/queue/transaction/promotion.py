@@ -9,7 +9,6 @@ nothing because it changes nothing.
 from __future__ import annotations
 
 import logging
-import os
 import re
 from pathlib import Path
 
@@ -93,7 +92,6 @@ def commit_on_run_branch(
     changed_files: tuple[str, ...],
 ) -> PatchOutcome | None:
     """Commit a worktree-verified patch onto a governed ticket run branch or ``koru/run-<id>``."""
-    os.environ["KORU_GOVERNED_WORKTREE_OK"] = "1"
     branch = determine_run_branch(plan)
     ok, detail = commit_worktree(staged, branch, _commit_message(plan), changed_files)
     if not ok:
