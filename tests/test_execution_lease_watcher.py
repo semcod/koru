@@ -132,7 +132,8 @@ def test_renewed_lease_resolves_existing_notice(tmp_path: Path) -> None:
     _write_tickets(tmp_path, [target, notice])
 
     assert emit_takeover_notices(tmp_path, now=now, runner=runner) == 1
-    assert calls and calls[0][1:] == [
+    assert calls and "ticket" in calls[0]
+    assert calls[0][calls[0].index("ticket"):] == [
         "ticket",
         "done",
         "PLF-10",

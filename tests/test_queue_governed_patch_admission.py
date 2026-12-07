@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -189,3 +190,22 @@ def test_git_redirection_is_refused_before_git_reads_or_effects(
     assert "overrides" in result.outcome.message
     assert (repo / "a.txt").read_text() == "old\n"
     runner.assert_not_called()
+
+
+def test_branch_promotion_does_not_leak_governed_worktree_override(
+    repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("KORU_GOVERNED_WORKTREE_OK", raising=False)
+    monkeypatch.setattr(
+        "koru.queue.transaction.service.run_verification",
+        lambda command, cwd, runner: runner(command, cwd),
+    )
+    runner = Mock(return_value=_repolab.reply())
+    result = execute_patch_transaction(
+        repo,
+        _repolab.reply(stdout=DIFF),
+        {"id": "ticket-496", "inputs": {"promotion_mode": "branch", "verify_command": "fixture-verify"}},
+        runner,
+    )
+    assert result.outcome is None
+    assert "KORU_GOVERNED_WORKTREE_OK" not in os.environ
