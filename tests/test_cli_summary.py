@@ -5,11 +5,27 @@ from __future__ import annotations
 import io
 import json
 import os
-from unittest.mock import patch
+import sys
+from contextlib import contextmanager
+from types import ModuleType
+from unittest.mock import MagicMock, patch
 
 from koru.cli import main
 from koru.cli_summary import summary_main
 from koru.terminal_render import is_interactive_terminal, render_markdown, strip_markdown
+
+
+@contextmanager
+def _fake_monag_summary(gather_return: dict, format_return: str = "# Fake\n"):
+    monag_pkg = ModuleType("monag")
+    summary_mod = ModuleType("monag.summary")
+    mock_gather = MagicMock(return_value=gather_return)
+    mock_format = MagicMock(return_value=format_return)
+    summary_mod.gather_summary = mock_gather
+    summary_mod.format_markdown = mock_format
+    monag_pkg.summary = summary_mod
+    with patch.dict(sys.modules, {"monag": monag_pkg, "monag.summary": summary_mod}):
+        yield mock_gather, mock_format
 
 
 def test_cli_summary_main_pipe_markdown(capsys):
@@ -39,14 +55,9 @@ def test_cli_summary_main_pipe_markdown(capsys):
         },
     }
 
-    with (
-        patch("monag.summary.gather_summary", return_value=fake_data) as mock_gather,
-        (
-            patch(
-                "monag.summary.format_markdown",
-                return_value="# Fake Summary Output\n- **Done**: `test`",
-            )
-        ) as mock_format,
+    with _fake_monag_summary(fake_data, "# Fake Summary Output\n- **Done**: `test`") as (
+        mock_gather,
+        mock_format,
     ):
         rc = summary_main(["--no-github"])
         assert rc == 0
@@ -70,7 +81,7 @@ def test_cli_summary_main_json(capsys):
         "prs": {"open": [], "merged_today": [], "total_open": 0, "total_merged_today": 0},
     }
 
-    with patch("monag.summary.gather_summary", return_value=fake_data):
+    with _fake_monag_summary(fake_data):
         rc = summary_main(["--json", "--no-github"])
         assert rc == 0
         out = capsys.readouterr().out
@@ -91,10 +102,7 @@ def test_cli_summary_main_raw_flag(capsys):
         "prs": {"open": [], "merged_today": [], "total_open": 0, "total_merged_today": 0},
     }
 
-    with (
-        patch("monag.summary.gather_summary", return_value=fake_data),
-        patch("monag.summary.format_markdown", return_value="# Raw Title\n- **Item**"),
-    ):
+    with _fake_monag_summary(fake_data, "# Raw Title\n- **Item**"):
         rc = summary_main(["--raw", "--no-github"])
         assert rc == 0
         out = capsys.readouterr().out
@@ -115,10 +123,7 @@ def test_cli_summary_main_plain_flag(capsys):
         "prs": {"open": [], "merged_today": [], "total_open": 0, "total_merged_today": 0},
     }
 
-    with (
-        patch("monag.summary.gather_summary", return_value=fake_data),
-        patch("monag.summary.format_markdown", return_value="# Plain Title\n- **Item**: `value`"),
-    ):
+    with _fake_monag_summary(fake_data, "# Plain Title\n- **Item**: `value`"):
         rc = summary_main(["--plain", "--no-github"])
         assert rc == 0
         out = capsys.readouterr().out

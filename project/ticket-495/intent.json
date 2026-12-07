@@ -1,0 +1,88 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-495",
+  "summary": "Pin test Dockerfiles without pip and stub optional monag in test_cli_summary",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-495/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/docker/Dockerfile.alpine",
+    "tests/docker/Dockerfile.fedora",
+    "tests/docker/Dockerfile.ubuntu",
+    "tests/test_cli_summary.py",
+    "tests/test_docker_supply_chain.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "targetBranch": "main",
+    "acceptedBaseSha": "43874e4cb29ad0d5dce066951727e98c3d2c648d",
+    "outcome": "Pin multi-arch @sha256 digests and install rich via distro packages (removing pip install) in tests/docker/Dockerfile.{ubuntu,fedora,alpine}, register them in DOCKERFILES inside tests/test_docker_supply_chain.py, and stub optional monag.summary cleanly in tests/test_cli_summary.py.",
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Digest-pin the 3 test distro Dockerfiles using distro python3-rich/py3-rich packages instead of pip install, include them in DOCKERFILES, and provide a hermetic sys.modules monag.summary fake in tests/test_cli_summary.py without modifying src/.",
+      "components": [
+        {
+          "name": "Koru test supply chain and cli_summary suite",
+          "paths": [
+            "tests/docker/Dockerfile.alpine",
+            "tests/docker/Dockerfile.fedora",
+            "tests/docker/Dockerfile.ubuntu",
+            "tests/test_cli_summary.py",
+            "tests/test_docker_supply_chain.py"
+          ]
+        }
+      ],
+      "interfaceChanges": [],
+      "responsibilityChanges": false,
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit on main."
+    },
+    "runtimeDependencies": [],
+    "nonGoals": [
+      "Modifying production modules or relaxing supply-chain or test assertions."
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_docker_supply_chain.py tests/test_cli_summary.py",
+          "python -m pytest -q tests/test_koru_queue_argv.py tests/test_mcp_server.py tests/test_planfile_queue.py tests/test_queue_cli_helpers.py",
+          "ruff check tests/test_docker_supply_chain.py tests/test_cli_summary.py"
+        ],
+        "evidence": "All tests in test_docker_supply_chain.py, test_cli_summary.py, OneDev verification suites, and Ruff pass with 0 errors."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Native governance check passes with 0 errors and 0 warnings."
+      }
+    ]
+  }
+}

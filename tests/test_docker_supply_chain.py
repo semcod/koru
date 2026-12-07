@@ -13,6 +13,9 @@ DOCKERFILES = {
     "examples/Dockerfile.remote-mesh",
     "examples/docker/koru-e2e.Dockerfile",
     "services/healing-webhook/Dockerfile",
+    "tests/docker/Dockerfile.alpine",
+    "tests/docker/Dockerfile.fedora",
+    "tests/docker/Dockerfile.ubuntu",
     "tests/docker/ide-matrix.Dockerfile",
 }
 
