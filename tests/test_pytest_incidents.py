@@ -1,5 +1,5 @@
-from contextlib import closing
 import sqlite3
+from contextlib import closing
 from subprocess import CompletedProcess
 
 import yaml
@@ -12,8 +12,10 @@ from koru.runtime import runtime_dir
 def probe(project, names=(), *, code=None, apply=True):
     project.joinpath("tests").mkdir(exist_ok=True)
     raw = "\n".join(f"E   ModuleNotFoundError: No module named '{n}'" for n in names)
+    exit_code = code if code is not None else (2 if names else 0)
     return scan.scan_pytest_collect(
-        project, runner=lambda cmd, path: CompletedProcess(cmd, code if code is not None else 2 if names else 0, raw, ""),
+        project,
+        runner=lambda cmd, path: CompletedProcess(cmd, exit_code, raw, ""),
         record_incidents=apply,
     )
 

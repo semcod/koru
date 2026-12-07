@@ -1,0 +1,80 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-493",
+  "summary": "Fix Ruff import order and line length in test_pytest_incidents.py to restore green main CI",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-493/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/test_pytest_incidents.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "targetBranch": "main",
+    "acceptedBaseSha": "976ec1419bff508b8080ef6d7389879b225b58a6",
+    "outcome": "Fix Ruff I001 import sorting and E501 line length violations in tests/test_pytest_incidents.py.",
+    "complexity": "XS",
+    "estimatedMinutes": 5,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Sort stdlib imports and wrap the probe() line under 120 chars in tests/test_pytest_incidents.py.",
+      "components": [
+        {
+          "name": "Koru pytest incident test helper",
+          "paths": [
+            "tests/test_pytest_incidents.py"
+          ]
+        }
+      ],
+      "interfaceChanges": [],
+      "responsibilityChanges": false,
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the test formatting change in tests/test_pytest_incidents.py."
+    },
+    "runtimeDependencies": [],
+    "nonGoals": [
+      "Modifying production modules or altering test behavior."
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check src tests",
+          "pytest -q tests/test_pytest_incidents.py"
+        ],
+        "evidence": "Ruff passes with zero errors and pytest incident tests pass."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh",
+          "wellman check"
+        ],
+        "evidence": "Governance and Wellman checks pass."
+      }
+    ]
+  }
+}
