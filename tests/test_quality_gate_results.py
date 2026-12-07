@@ -31,7 +31,8 @@ def test_unsuccessful_gate_fails_overall(tmp_path: Path, failure: str, fail_fast
 
 
 def test_report_identifies_absolute_regix_command(tmp_path: Path) -> None:
-    expected = ['regix', 'gates', '--workdir', str(tmp_path)]
+    (tmp_path / 'regix.yaml').write_text('rules: []\n', encoding='utf-8')
+    expected = ['regix', 'review', '--workdir', str(tmp_path), 'HEAD', 'local']
     assert gate_commands(tmp_path)['regix'] == expected
     with patch('koru.ci.gates.run_single_gate', return_value=(
         'passed', {'gate': 'regix', 'status': 'passed', 'issues': []},

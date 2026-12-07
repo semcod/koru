@@ -1,0 +1,88 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-494",
+  "summary": "Align drifted execution plan, quality gate, context, and sandbox tests with main contracts",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-494/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/test_cursor_llm.py",
+    "tests/test_llm_context.py",
+    "tests/test_quality_gate_results.py",
+    "tests/test_queue_verification_sandbox.py",
+    "tests/test_queued_execution_steps.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "targetBranch": "main",
+    "acceptedBaseSha": "159a3430ce2e477a2812bedcb7476e9eff8ed72c",
+    "outcome": "Align 5 drifted application test suites with current main contracts in execution_plan, gates, llm completion contracts, default context cap, and bwrap verification sandbox without modifying production source files.",
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Update only the 5 drifted test suites to match accepted main contracts without relaxing production guards.",
+      "components": [
+        {
+          "name": "Koru application test alignment",
+          "paths": [
+            "tests/test_cursor_llm.py",
+            "tests/test_llm_context.py",
+            "tests/test_quality_gate_results.py",
+            "tests/test_queue_verification_sandbox.py",
+            "tests/test_queued_execution_steps.py"
+          ]
+        }
+      ],
+      "interfaceChanges": [],
+      "responsibilityChanges": false,
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the test alignment commit on main."
+    },
+    "runtimeDependencies": [],
+    "nonGoals": [
+      "Modifying production modules or weakening completion-contract, budget, or sandbox guards."
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_queued_execution_steps.py tests/test_quality_gate_results.py tests/test_llm_context.py tests/test_cursor_llm.py tests/test_queue_verification_sandbox.py tests/test_execution_plan.py tests/test_execution_plan_profiles.py tests/test_queue_context_modules.py",
+          "python -m pytest -q tests/test_koru_queue_argv.py tests/test_mcp_server.py tests/test_planfile_queue.py tests/test_queue_cli_helpers.py",
+          "ruff check tests/test_queued_execution_steps.py tests/test_quality_gate_results.py tests/test_llm_context.py tests/test_cursor_llm.py tests/test_queue_verification_sandbox.py"
+        ],
+        "evidence": "All 5 fixed test suites, related suites, OneDev verification suites, and Ruff pass with 0 errors."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Native governance check passes with 0 errors and 0 warnings."
+      }
+    ]
+  }
+}
