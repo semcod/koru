@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-498",
+  "summary": "Expose --version flag in koru-wup-testql CLI (#785)",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-498/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/wup_testql_compat.py",
+    "tests/test_wup_testql_compat.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "85866fc745842002f3a04e0ca42484773a17abd7",
+    "targetBranch": "main",
+    "outcome": "Expose -V and --version CLI introspection flags on koru-wup-testql in src/koru/wup_testql_compat.py before os.execvp, with unit tests.",
+    "nonGoals": [
+      "Modify timeout normalization or testql subprocess arguments",
+      "Add runtime dependencies"
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 5,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Handle --version and -V early in koru.wup_testql_compat.main using _package_version() before os.execvp, covered by tests/test_wup_testql_compat.py.",
+      "components": [
+        {
+          "name": "koru-wup-testql-compat",
+          "paths": [
+            "src/koru/wup_testql_compat.py",
+            "tests/test_wup_testql_compat.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert commit on ticket/498-expose-version-flag-in-koru-wup-testql-cli-785."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check src/koru/wup_testql_compat.py tests/test_wup_testql_compat.py",
+          "pytest -q tests/test_wup_testql_compat.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Ruff, wup_testql_compat unit/subprocess tests, and governance checks pass in ticket-498 worktree."
+      }
+    ]
+  }
+}
