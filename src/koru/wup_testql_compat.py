@@ -54,8 +54,23 @@ def _real_testql() -> str:
     return found
 
 
+def _package_version() -> str:
+    from koru import __version__
+
+    if __version__ and not __version__.startswith("0.0.0"):
+        return __version__
+    version_file = Path(__file__).resolve().parents[2] / "VERSION"
+    if version_file.is_file():
+        return version_file.read_text(encoding="utf-8").strip() or __version__
+    return __version__
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = _normalize_args(list(sys.argv[1:] if argv is None else argv))
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if raw_args in (["--version"], ["-V"]):
+        print(f"koru-wup-testql {_package_version()}")
+        return 0
+    args = _normalize_args(raw_args)
     os.execvp(_real_testql(), ["testql", *args])
     return 127
 
