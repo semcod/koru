@@ -1,0 +1,79 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-499",
+  "summary": "Add a machine-readable public API inventory and drift audit",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-499/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "scripts/public_api_inventory.py",
+    "tests/test_public_api_inventory.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f87716ab81063fcd6b477dd068588f9ec84fac9f",
+    "targetBranch": "main",
+    "outcome": "Add scripts/public_api_inventory.py: an AST-only, deterministic inventory of module-level public symbols in the src/koru* packages plus a documentation drift audit against a markdown reference, with fail-closed CLI errors and tests.",
+    "nonGoals": [
+      "Import scanned packages at audit time",
+      "Edit the reference document automatically",
+      "Assign stability levels without an authoritative source"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Parse module sources with ast so optional runtime dependencies cannot change the audit result. Scope the undocumented check to modules the reference actually names; report documented-but-absent names separately from names that exist but are not module-level (methods, private helpers).",
+      "components": [
+        {
+          "name": "public-api-inventory",
+          "paths": [
+            "scripts/public_api_inventory.py",
+            "tests/test_public_api_inventory.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "scripts/public_api_inventory.py: new read-only CLI (json|text, -o, --check, --fail-on-drift)"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket/499 branch commit; no runtime or stored data is touched."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 scripts/public_api_inventory.py --package korudsl --format json",
+          "python3 -m pytest -q tests/test_public_api_inventory.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Inventory and drift audit run reproducibly; CLI contract tests and governance checks pass in the ticket-499 worktree."
+      }
+    ]
+  }
+}
