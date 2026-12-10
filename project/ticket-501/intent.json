@@ -1,0 +1,72 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-501",
+  "summary": "Document the remaining public koruapi surfaces and the audit scope",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-501/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/korudsl-koruapi.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "b80b87b5dde2e8bf117dc8ba6267a1e9428a0e81",
+    "targetBranch": "main",
+    "outcome": "Document the last two public koruapi symbols and state the reference scope so the drift audit reports no undocumented symbol in the modules this file describes.",
+    "nonGoals": [
+      "Document the 44 modules the reference does not cover",
+      "Change the audit tool",
+      "Rename or move public symbols"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extend the existing dashboard_serve_utils row with serve_endpoint_path and DashboardHTTPServer, and add a Scope and drift section that names the three drift states so remaining reported entries are explained rather than silently ignored.",
+      "components": [
+        {
+          "name": "koruapi-reference",
+          "paths": ["docs/korudsl-koruapi.md"]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the documentation commit; nothing executable depends on this file."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 scripts/public_api_inventory.py --package koruapi --package korudsl --check docs/korudsl-koruapi.md",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "implementedButUndocumented is empty and governance passes."
+      }
+    ]
+  }
+}

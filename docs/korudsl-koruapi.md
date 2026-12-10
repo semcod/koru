@@ -57,7 +57,7 @@ independently:
 | Module | Role |
 |--------|------|
 | [`koruapi/dashboard_serve.py`](../src/koruapi/dashboard_serve.py) | Public surface: `ServeConfig`, `serve()`, `start_serve_background()`, `bind_serve_server()`, `build_server()`, `read_serve_endpoint()`, `write_serve_endpoint_file()`. Owns the `serve_forever` / `KeyboardInterrupt` lifecycle and the `_BoundDashboard` summary that `serve` and `start_serve_background` share. |
-| [`koruapi/dashboard_serve_utils.py`](../src/koruapi/dashboard_serve_utils.py) | Port-locking helpers (`_address_in_use`, `_listener_pids_for_tcp_port`, `_cmdline_suggests_koru_serve*`, `_try_stop_prior_koru_serve_listener`), the bind retry loop (`_bind_fixed_port` / `_bind_auto_port`), and JSON I/O for `.planfile/.koru/serve-endpoint.json`. |
+| [`koruapi/dashboard_serve_utils.py`](../src/koruapi/dashboard_serve_utils.py) | Port-locking helpers (`_address_in_use`, `_listener_pids_for_tcp_port`, `_cmdline_suggests_koru_serve*`, `_try_stop_prior_koru_serve_listener`), the bind retry loop (`_bind_fixed_port` / `_bind_auto_port`), `serve_endpoint_path(project)` for the `.planfile/.koru/serve-endpoint.json` location, the JSON I/O around it (`read_serve_endpoint()` / `write_serve_endpoint_file()`), and `DashboardHTTPServer` — a ThreadingHTTPServer whose handler threads are daemons and whose `server_close()` never waits for them, so an open SSE stream or keep-alive request cannot stall Ctrl+C teardown. |
 | [`koruapi/dashboard_routes.py`](../src/koruapi/dashboard_routes.py) | `build_dashboard_handler(config)` — the `BaseHTTPRequestHandler` subclass with one method per `GET`/`POST` route (`/api/dashboard`, `/api/context`, `/api/topology`, `/api/runtime-context`, `/api/handoff`, `/api/tickets/*`, …). HTML template is loaded once via `@lru_cache` and shared across requests. |
 | [`koruapi/dashboard_template.html`](../src/koruapi/dashboard_template.html) | Single-file HTML/CSS/JS for the operator dashboard (auto-refresh, tabs, ticket forms, topology toggles, settings, link to `/grid`). Read at first `GET /`. |
 
@@ -88,3 +88,33 @@ Set `KORU_ACTIVITY_LOG=1` (default) for timestamped lines:
 `dsl.to_library`, `dsl.to_dsl`, `dsl.roundtrip`, `topology.read`
 
 Full list: `python -c "from koruapi import list_integrations; print([s.id for s in list_integrations()])"`
+
+
+## Scope and drift
+
+This reference documents the `korudsl` and `koruapi` surfaces named above; it is
+not an exhaustive catalog of the two packages. The machine-readable inventory is
+`scripts/public_api_inventory.py` (AST-only and deterministic — scanning never
+imports the packages, so optional runtime dependencies cannot change the result).
+Measure drift instead of trusting prose:
+
+```bash
+python3 scripts/public_api_inventory.py --package koruapi --package korudsl \
+  --check docs/korudsl-koruapi.md
+python3 scripts/public_api_inventory.py --package koruapi --package korudsl \
+  --check docs/korudsl-koruapi.md --fail-on-drift
+```
+
+The audit separates three states:
+
+- implementedButUndocumented — public symbols in the modules referenced above
+  that this file does not mention. This list is expected to stay empty: a new
+  public symbol in a documented module needs a row here.
+- documentedButMissingFromSource — names mentioned here that no scanned module
+  defines, such as standard-library members (`BaseHTTPRequestHandler`,
+  `serve_forever`) or sibling wheel packages (`koru`, `koruide`). These are
+  recognised terminology, not missing code.
+- unreferencedModulesWithPublicSymbols — modules with public symbols this
+  reference does not cover. The inventory lists them; documenting them is
+  incremental work, not drift in this file.
+
