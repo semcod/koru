@@ -264,7 +264,8 @@ Complete index of documentation in this directory. Start with
 |-----|---------|
 | [`koru-drive-dsl.md`](./koru-drive-dsl.md) | Per-step autopilot drive trace (`[DSL]` lines) |
 | [`koru-control-command-dsl.md`](./koru-control-command-dsl.md) | Control-command DSL |
-| [`korudsl-koruapi.md`](./korudsl-koruapi.md) | Dashboard / koruapi module map |
+| [`korudsl-koruapi.md`](./korudsl-koruapi.md) | Dashboard / koruapi module map (pre-0.6 legacy copy, frozen) |
+| [`information/korudsl-koruapi.md`](information/korudsl-koruapi.md) | Canonical korudsl / koruapi public surface reference |
 | [`koru_auto_vs_observe_up.md`](./koru_auto_vs_observe_up.md) | `koru auto` vs `koru observe up` |
 | [`autonomy-interface-surface.md`](./autonomy-interface-surface.md) | Autonomy public interfaces |
 | [`cqrs-event-sourcing.md`](./cqrs-event-sourcing.md) | CQRS + event sourcing in koru |

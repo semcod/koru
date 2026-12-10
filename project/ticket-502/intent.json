@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-502",
+  "summary": "Publish a policy-compliant korudsl and koruapi reference",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-502/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/README.md",
+    "docs/information/korudsl-koruapi.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "b80b87b5dde2e8bf117dc8ba6267a1e9428a0e81",
+    "targetBranch": "main",
+    "outcome": "Publish a policy-compliant canonical reference at docs/information/korudsl-koruapi.md (metadata, section markers, documented dashboard surfaces) and link it from the tracked documentation index.",
+    "nonGoals": [
+      "Edit or delete the frozen pre-0.6 file docs/korudsl-koruapi.md",
+      "Change the root README.md link (governance workstream)",
+      "Document the 44 unreferenced koruapi modules"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add the canonical document under the policy layout instead of migrating the legacy file, because the legacy path is still reserved by ticket-501 and any edit to it fails the docs gate. The legacy file stays untouched and frozen; retirement is an explicit follow-up.",
+      "components": [
+        {
+          "name": "koruapi-reference",
+          "paths": ["docs/information/korudsl-koruapi.md", "docs/README.md"]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Delete the new document and the index row; nothing executable depends on either."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 scripts/public_api_inventory.py --package koruapi --package korudsl --check docs/information/korudsl-koruapi.md",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The audit reports no undocumented symbol for the referenced modules and governance passes."
+      }
+    ]
+  }
+}
