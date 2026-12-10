@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-500",
+  "summary": "Capture both documentation styles in the public API drift audit",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "regression"
+  },
+  "allowedPaths": [
+    "project/ticket-500/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "scripts/public_api_inventory.py",
+    "tests/test_public_api_inventory.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "4881fcdc8d2be5784740abca9b7f8e71d93b411e",
+    "targetBranch": "main",
+    "outcome": "Recognise `name()`, `name(args)` and bare `name` documentation styles so the drift audit stops reporting documented symbols as undocumented.",
+    "nonGoals": [
+      "Change inventory semantics",
+      "Rewrite documentation",
+      "Widen the audit to unreferenced modules"
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extend the documented-symbol pattern with an optional argument list; the audit keeps comparing names only.",
+      "components": [
+        {
+          "name": "public-api-inventory",
+          "paths": [
+            "scripts/public_api_inventory.py",
+            "tests/test_public_api_inventory.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the regex line; the previous, stricter capture returns."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/test_public_api_inventory.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Regression test passes and the audit no longer flags call-style documentation."
+      }
+    ]
+  }
+}

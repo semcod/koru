@@ -24,7 +24,10 @@ from pathlib import Path
 
 SCHEMA = "koru.public-api-inventory/v1"
 DEFAULT_SOURCE_ROOT = "src"
-DOCUMENTED_SYMBOL = re.compile(r"`([A-Za-z_][A-Za-z0-9_]{1,63})`")
+# Documentation names a symbol bare (``serve``), with a call (``serve()``) or with
+# its signature (``build_dashboard_handler(config)``); all three denote the same
+# public name, so the audit must not report the call style as undocumented.
+DOCUMENTED_SYMBOL = re.compile(r"`([A-Za-z_][A-Za-z0-9_]{1,63})(?:\([^`]*\))?`")
 REFERENCED_MODULE = re.compile(r"((?:[A-Za-z0-9_]+/)+[A-Za-z0-9_.-]+\.py)")
 
 

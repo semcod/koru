@@ -111,3 +111,33 @@ def test_text_format_is_not_json_and_keeps_field_names() -> None:
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("schema: koru.public-api-inventory/v1")
     assert "packages: 1 modules:" in result.stdout
+
+
+def test_audit_captures_bare_call_and_signature_documentation(tmp_path) -> None:
+    """Regression: `serve()` and `build_dashboard_handler(config)` are documented."""
+
+    document = tmp_path / "reference.md"
+    document.write_text(
+        "| Module | Surface |\n"
+        "| --- | --- |\n"
+        "| `koruapi/dashboard_serve.py` | `ServeConfig`, `serve()`, "
+        "`bind_serve_server(host, port)` |\n"
+        "| `koruapi/dashboard_routes.py` | `build_dashboard_handler(config)` |\n",
+        encoding="utf-8",
+    )
+
+    result = _run(
+        "--package",
+        "koruapi",
+        "--check",
+        str(document),
+    )
+
+    assert result.returncode == 0, result.stderr
+    audit = json.loads(result.stdout)
+    undocumented = set(audit["implementedButUndocumented"])
+    for documented_name in ("serve", "bind_serve_server", "build_dashboard_handler"):
+        assert documented_name not in undocumented, documented_name
+    assert audit["referencedModules"]
+    assert audit["documentedCount"] >= 4
+
