@@ -492,4 +492,5 @@ project analysis or human-owned ticket inputs.
 | **ticket-499** | [`README.md`](./ticket-499/README.md) | - | - | - | - | - |
 | **ticket-500** | [`README.md`](./ticket-500/README.md) | - | - | - | - | - |
 | **ticket-502** | [`README.md`](./ticket-502/README.md) | - | - | - | - | - |
+| **ticket-503** | [`README.md`](./ticket-503/README.md) | - | - | - | - | - |
 <!-- AUTO:TICKET_INDEX:END -->
