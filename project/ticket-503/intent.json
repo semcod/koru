@@ -1,0 +1,71 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-503",
+  "summary": "adopt the wellmanifest baseline files that fleet adoption cannot write on main",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-503/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    ".governance/**"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "031d6dbc7dc0a1c099bc57c9911ff2b6b6a8b13e",
+    "targetBranch": "main",
+    "outcome": "The wellmanifest baseline files are adopted and a ticket counts as idle after 10 minutes",
+    "nonGoals": [
+      "Do not change leaseMinutes or any ownership, lease or review check"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add the baseline declarations that fleet adoption could not write on main and change the target-owned idleMinutes value from 15 to 10.",
+      "components": [
+        {
+          "name": "governance",
+          "paths": [
+            ".governance/**"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the pull request."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-503/README.md"
+      }
+    ]
+  }
+}
