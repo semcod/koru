@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import tempfile
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from .routing.classifier import classify_task
@@ -14,8 +15,6 @@ from .routing.ledger import (
     get_latest_daily_probes,
     record_probe,
 )
-from dataclasses import replace
-
 from .routing.probes import get_default_candidates, run_deterministic_ruff_probe
 from .routing.ranking import rank_candidates
 from .routing.uribench_client import consult_uribench

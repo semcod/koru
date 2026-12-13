@@ -106,7 +106,8 @@ def consult_uribench(
 ) -> dict[str, Any] | None:
     """Query UriBench SSOT for anomaly class, paradigm, and fail-closed halt status."""
     payload = _task_to_recommend_payload(task, raw_task, objective)
-    base = validate_loopback_url(uribench_url if uribench_url is not None else os.environ.get("URIBENCH_URL", DEFAULT_URIBENCH_URL))
+    raw_url = uribench_url if uribench_url is not None else os.environ.get("URIBENCH_URL", DEFAULT_URIBENCH_URL)
+    base = validate_loopback_url(raw_url)
     if base:
         try:
             resp = _post_json(f"{base}/v1/recommend", payload, timeout=timeout)
@@ -127,7 +128,8 @@ def record_execution_to_uribench(
 ) -> dict[str, Any] | None:
     """Send verified execution outcome (`uribench.execution-record/v1`) to UriBench SSOT."""
     payload = {"schema": "uribench.execution-record/v1", **record}
-    base = validate_loopback_url(uribench_url if uribench_url is not None else os.environ.get("URIBENCH_URL", DEFAULT_URIBENCH_URL))
+    raw_url = uribench_url if uribench_url is not None else os.environ.get("URIBENCH_URL", DEFAULT_URIBENCH_URL)
+    base = validate_loopback_url(raw_url)
     if base:
         try:
             return _post_json(f"{base}/v1/executions", payload, timeout=timeout)
