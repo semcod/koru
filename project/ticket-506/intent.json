@@ -1,0 +1,81 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-506",
+  "summary": "Align Koru's locked Goal dependency with 2.2.11 (GITHUB-745)",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-506/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "pyproject.toml",
+    "uv.lock"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "bcc7bc108bb02a7b608c5ab23198a419542d1534",
+    "targetBranch": "main",
+    "outcome": "Align Koru's locked Goal automation dependency with the released 2.2.11.",
+    "nonGoals": [
+      "Do not change unrelated runtime dependencies or GitHub workflow pins."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 1
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep the Goal bumps in the integration-owned dependency declarations and move them with the lock resolution.",
+      "components": [
+        {
+          "name": "integration",
+          "paths": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert pyproject.toml and uv.lock to the accepted base 68c795989d75."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv lock --check --no-sources"
+        ],
+        "evidence": "The lock resolves goal 2.2.11."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "uv sync --frozen --extra dev",
+          "uv run --frozen --no-sync python -c \"import importlib.metadata as m; assert m.version('goal') == '2.2.11'\""
+        ],
+        "evidence": "The frozen dev environment installs the declared Goal version."
+      }
+    ]
+  }
+}

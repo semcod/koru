@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12, <3.14"
 resolution-markers = [
     "python_full_version >= '3.13' and sys_platform == 'win32'",
@@ -835,7 +835,7 @@ wheels = [
 
 [[package]]
 name = "goal"
-version = "2.2.0"
+version = "2.2.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -845,9 +845,9 @@ dependencies = [
     { name = "tomlkit" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c7/9c/135e3f67a7324c3c49ef4246f5518b59ad90226e62c3d30ae20cba005c1d/goal-2.2.0.tar.gz", hash = "sha256:e9e2c1ac9493dae3b887b16d503f7c1f83d02ddcbdd3c5cf58d44a458bb2662f", size = 399786, upload-time = "2026-09-05T19:41:55.329Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/85/fe/90ea2cb52572d8e7130a56d333d52b285b6c187e3030508da60fcca3839d/goal-2.2.11.tar.gz", hash = "sha256:18339d0a4f55aee105c3774d38db32c886fc13e1fb8bf5897177ce56a6f3a099", size = 503925, upload-time = "2026-11-05T21:21:29.468Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/24/69/8a4cf5710683bb777f1f6e4cd44dd3907befe97b94c6ea6e97d4305b4e44/goal-2.2.0-py3-none-any.whl", hash = "sha256:0d8f93aa317ac92a66b64b797e210a5d66044ce8db2cb05b012b03d42aced95e", size = 349709, upload-time = "2026-09-05T19:41:53.615Z" },
+    { url = "https://files.pythonhosted.org/packages/23/d0/b7c65e612e2879dc34d4b50996050f43116b0674b61cebe8c34e1daf13aa/goal-2.2.11-py3-none-any.whl", hash = "sha256:047cf393cc887eb3bf92d3b768e2c3dd789c9d34fb848565ee90b35c38f50626", size = 398942, upload-time = "2026-11-05T21:21:26.951Z" },
 ]
 
 [[package]]
@@ -1661,8 +1661,8 @@ requires-dist = [
     { name = "gillm", specifier = ">=0.1.24" },
     { name = "gillm", marker = "extra == 'all'", specifier = ">=0.1.24" },
     { name = "gillm", marker = "extra == 'dev'", specifier = ">=0.1.24" },
-    { name = "goal", marker = "extra == 'all'", specifier = ">=2.2.0" },
-    { name = "goal", marker = "extra == 'dev'", specifier = ">=2.2.0" },
+    { name = "goal", marker = "extra == 'all'", specifier = ">=2.2.11" },
+    { name = "goal", marker = "extra == 'dev'", specifier = ">=2.2.11" },
     { name = "httpx", marker = "extra == 'all'", specifier = ">=0.27,<1.0" },
     { name = "httpx", marker = "extra == 'api'", specifier = ">=0.27,<1.0" },
     { name = "httpx", marker = "extra == 'imgl'", specifier = ">=0.27,<1.0" },
@@ -1774,7 +1774,7 @@ dev = [
     { name = "costs", specifier = ">=0.1.53" },
     { name = "cryptography", specifier = ">=42.0,<50.0" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "goal", specifier = ">=2.2.0" },
+    { name = "goal", specifier = ">=2.2.11" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "httpx2", specifier = ">=2,<3" },
     { name = "hypothesis", specifier = ">=6.112,<7.0" },
@@ -2721,7 +2721,7 @@ name = "pexpect"
 version = "4.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "ptyprocess", marker = "sys_platform != 'win32'" },
+    { name = "ptyprocess" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/42/92/cc564bf6381ff43ce1f4d06852fc19a2f11d180f23dc32d9588bee2f149d/pexpect-4.9.0.tar.gz", hash = "sha256:ee7d41123f3c9911050ea2c2dac107568dc43b2d3b0c7557a33212c398ead30f", size = 166450, upload-time = "2023-11-25T09:07:26.339Z" }
 wheels = [

@@ -117,7 +117,8 @@ class AdmissionClient:
         context.minimum_version = ssl.TLSVersion.TLSv1_3
         return config, bearer, context
 
-    def _call(self, request: dict, *, action: str) -> dict:
+    @staticmethod
+    def _request_scope(request: dict, action: str) -> None:
         extras = {"leaseId", "leaseRevision", "fencingToken"} if action != "acquire" else set()
         if (not isinstance(request, dict) or set(request) != BINDINGS | {"schema", "requestId"} | extras
                 or request.get("schema") != "subactor.repository-admission-request/v1"):
@@ -126,6 +127,9 @@ class AdmissionClient:
                        or any(type(request[k]) is not int or request[k] < 1
                               for k in ("leaseRevision", "fencingToken"))):
             raise AdmissionUnavailable("invalid admission cursor")
+
+    def _call(self, request: dict, *, action: str) -> dict:
+        self._request_scope(request, action)
         self._target(request)
         config, bearer, context = self._config()
         raw = json.dumps(request, sort_keys=True, separators=(",", ":")).encode()
