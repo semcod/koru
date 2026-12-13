@@ -23,7 +23,7 @@
   "conflictsWith": [],
   "integrationTicket": null,
   "delivery": {
-    "acceptedBaseSha": "68c795989d75ed9cf6fa09431aadd4454e5fe75c",
+    "acceptedBaseSha": "bcc7bc108bb02a7b608c5ab23198a419542d1534",
     "targetBranch": "main",
     "outcome": "Align Koru's locked Goal automation dependency with the released 2.2.11.",
     "nonGoals": [
