@@ -14,8 +14,11 @@ from .routing.ledger import (
     get_latest_daily_probes,
     record_probe,
 )
+from dataclasses import replace
+
 from .routing.probes import get_default_candidates, run_deterministic_ruff_probe
 from .routing.ranking import rank_candidates
+from .routing.uribench_client import consult_uribench
 
 
 def get_benchmark_db_path(project_root: Path | None = None) -> Path:
@@ -30,20 +33,70 @@ def resolve_task_route(
     project_root: Path | None = None,
     explicit_choice: str | None = None,
     candidates: list[Candidate] | None = None,
+    *,
+    objective: str = "quality_first",
+    use_uribench: bool = True,
+    uribench_url: str | None = None,
 ) -> Decision:
-    """Classify task and rank candidates using today's verified benchmark evidence."""
+    """Classify task and rank candidates using verified benchmark evidence and UriBench SSOT."""
     classified = task if isinstance(task, Task) else classify_task(task)
     db_path = get_benchmark_db_path(project_root)
     day = current_local_day()
     evidence = get_latest_daily_probes(db_path, day)
     cands = candidates or get_default_candidates()
 
-    return rank_candidates(
+    ub = (
+        consult_uribench(
+            classified,
+            raw_task=task if isinstance(task, Mapping) else None,
+            objective=objective,
+            uribench_url=uribench_url,
+        )
+        if use_uribench
+        else None
+    )
+    anom_info = (ub or {}).get("anomaly") or {}
+    rec_info = (ub or {}).get("recommendation") or {}
+    anom_cls = anom_info.get("anomaly_class")
+    paradigm = rec_info.get("recommended_paradigm")
+    chain = tuple(rec_info.get("escalation_chain") or ())
+    ev_uris = tuple(rec_info.get("evidence_uris") or ())
+    halt = bool(anom_info.get("fail_closed_halt"))
+
+    if halt and not explicit_choice:
+        return Decision(
+            candidate=None,
+            task=classified,
+            reason="uribench_fail_closed_env_halt",
+            evidence_date=day if evidence else None,
+            samples=0,
+            low_confidence=False,
+            objective=objective,
+            anomaly_class=anom_cls,
+            paradigm=None,
+            escalation_chain=chain,
+            fail_closed_halt=True,
+            uribench_evidence_uris=ev_uris,
+        )
+
+    decision = rank_candidates(
         task=classified,
         candidates=cands,
         evidence=evidence,
         explicit_choice=explicit_choice,
         evidence_date=day if evidence else None,
+        objective=objective,
+    )
+    if ub is None:
+        return decision
+    return replace(
+        decision,
+        objective=objective,
+        anomaly_class=anom_cls,
+        paradigm=paradigm,
+        escalation_chain=chain,
+        fail_closed_halt=halt,
+        uribench_evidence_uris=ev_uris,
     )
 
 

@@ -1,0 +1,29 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-507",
+  "summary": "Integrate quality-first uribench SSOT anomaly routing in benchmark router",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-507/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/cli_benchmark.py",
+    "src/koru/queue/benchmark_router.py",
+    "src/koru/queue/routing/contracts.py",
+    "src/koru/queue/routing/ranking.py",
+    "src/koru/queue/routing/uribench_client.py",
+    "tests/test_uribench_routing.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null
+}

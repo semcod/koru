@@ -12,6 +12,7 @@ def rank_candidates(
     evidence: Mapping[str, ProbeResult] | None = None,
     explicit_choice: str | None = None,
     evidence_date: str | None = None,
+    objective: str = "quality_first",
 ) -> Decision:
     """Select the best candidate for a task.
 
@@ -42,6 +43,7 @@ def rank_candidates(
                     samples=samples,
                     low_confidence=False,
                     rejected={},
+                    objective=objective,
                 )
 
     # Filter by availability and capability
@@ -64,9 +66,10 @@ def rank_candidates(
             samples=0,
             low_confidence=True,
             rejected=rejected,
+            objective=objective,
         )
 
-    def _sort_key(c: Candidate) -> tuple[int, int, float, int]:
+    def _sort_key(c: Candidate) -> tuple[int, int, float, float, int]:
         probe = evidence.get(f"{c.id}:{task.key}") or evidence.get(c.id)
         # Tier 0: verified probe pass
         # Tier 1: unprobed candidate
@@ -75,21 +78,29 @@ def rank_candidates(
             tier = 0
             duration = probe.duration_ms
             cost = probe.cost if probe.cost is not None else 0.0
+            q_score = probe.quality_score
         elif probe and probe.status in {"failed", "error", "timeout"}:
             tier = 2
             duration = probe.duration_ms
             cost = probe.cost if probe.cost is not None else 999.0
+            q_score = probe.quality_score
         else:
             tier = 1
             duration = 1000
             cost = 0.0
+            q_score = None
 
         # Preference: deterministic for simple tasks, cli/api for complex
         tool_preference = 0
         if task.difficulty == "simple" and c.tool_class == ToolClass.DETERMINISTIC:
             tool_preference = -1
 
-        return (tier, tool_preference, duration, cost)
+        if objective == "quality_first":
+            neg_quality = -(q_score if q_score is not None else -1.0)
+            return (tier, tool_preference, neg_quality, float(cost), duration)
+        if objective == "low_cost":
+            return (tier, tool_preference, float(cost), -(q_score if q_score is not None else -1.0), duration)
+        return (tier, tool_preference, float(duration), float(cost), -(q_score if q_score is not None else -1.0))
 
     eligible.sort(key=_sort_key)
     chosen = eligible[0]
@@ -112,4 +123,5 @@ def rank_candidates(
         samples=samples,
         low_confidence=low_confidence,
         rejected=rejected,
+        objective=objective,
     )
