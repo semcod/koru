@@ -1,0 +1,10 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-504",
+  "summary": "Reduce AdmissionClient._call complexity",
+  "workstream": "core",
+  "classification": {"kind": "SERVICE", "priority": "P2", "origin": "health"},
+  "allowedPaths": ["project/ticket-504/**", "TODO.md", "project/TICKETS.md", "src/koru/repository_admission.py"],
+  "forbiddenPaths": ["project/ticket-*/user-*.md"],
+  "stacks": [], "dependsOn": [], "conflictsWith": [], "integrationTicket": null
+}
