@@ -1,0 +1,92 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-507",
+  "summary": "Integrate quality-first uribench SSOT anomaly routing in benchmark router",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-507/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/cli_benchmark.py",
+    "src/koru/queue/benchmark_router.py",
+    "src/koru/queue/routing/contracts.py",
+    "src/koru/queue/routing/ranking.py",
+    "src/koru/queue/routing/uribench_client.py",
+    "tests/test_uribench_routing.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "7f6b97df2041ba01a54f06cbb750a2136ad9f8ca",
+    "targetBranch": "main",
+    "outcome": "Integrate quality-first UriBench SSOT anomaly routing in Koru benchmark router with fail-open fallback.",
+    "nonGoals": [
+      "No autonomy merge authority change.",
+      "No release or publish."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 90,
+    "budgets": {
+      "maxImplementationFiles": 6,
+      "maxAffectedComponents": 3,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add stdlib-only UriBench SSOT anomaly-routing client and wire quality-first strategy selection into benchmark router and CLI.",
+      "components": [
+        {
+          "name": "uribench-routing",
+          "paths": [
+            "src/koru/queue/routing/uribench_client.py",
+            "src/koru/queue/routing/contracts.py",
+            "src/koru/queue/routing/ranking.py"
+          ]
+        },
+        {
+          "name": "benchmark-router-cli",
+          "paths": [
+            "src/koru/queue/benchmark_router.py",
+            "src/koru/cli_benchmark.py"
+          ]
+        },
+        {
+          "name": "tests",
+          "paths": [
+            "tests/test_uribench_routing.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the squash commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q tests/test_uribench_routing.py"
+        ],
+        "evidence": "UriBench routing unit tests pass."
+      }
+    ]
+  }
+}
