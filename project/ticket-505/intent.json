@@ -1,0 +1,20 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-505",
+  "summary": "Reduce apply_autopilot_drive_outcome complexity",
+  "workstream": "application",
+  "classification": {"kind": "SERVICE", "priority": "P2", "origin": "health"},
+  "allowedPaths": ["project/ticket-505/**", "TODO.md", "project/TICKETS.md", "src/koru/autonomy/cycle/cycle_drive_outcome.py"],
+  "forbiddenPaths": ["project/ticket-*/user-*.md"],
+  "stacks": [], "dependsOn": [], "conflictsWith": [], "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "68c795989d75ed9cf6fa09431aadd4454e5fe75c", "targetBranch": "main",
+    "outcome": "Reduce apply_autopilot_drive_outcome complexity without changing outcomes, diagnostics or idempotency.",
+    "nonGoals": ["No autonomy policy change.", "No release or publish."],
+    "complexity": "S", "estimatedMinutes": 60,
+    "budgets": {"maxImplementationFiles": 3, "maxAffectedComponents": 2, "maxPublicInterfaceChanges": 1, "maxRuntimeDependencies": 0},
+    "architecture": {"status": "accepted", "decision": "Extract unavailable-agent learning into a private helper.", "components": [{"name": "cycle-drive-outcome", "paths": ["src/koru/autonomy/cycle/cycle_drive_outcome.py"]}, {"name": "tests", "paths": ["tests/test_autonomous_cycle_drive_outcome.py"]}], "responsibilityChanges": false, "interfaceChanges": [], "dataChanges": [], "ui": {"impact": "none", "states": [], "evidence": []}, "rollback": "Revert the squash commit."},
+    "runtimeDependencies": [],
+    "validation": [{"criterion": "AC-01", "commands": ["python3 -m pytest -q tests/test_autonomous_cycle_drive_outcome.py"], "evidence": "Cycle outcome tests pass."}]
+  }
+}

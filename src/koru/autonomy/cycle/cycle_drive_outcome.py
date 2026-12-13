@@ -57,6 +57,29 @@ def _apply_shell_finalization(
         return "verify_failed:finalization_error"
 
 
+def _learn_agent_unavailability(
+    *,
+    autopilot_ide: str,
+    reply: dict[str, Any],
+    cycle_telemetry: dict[str, Any],
+    _hp: Callable[..., Any],
+) -> None:
+    """Learn agent availability from a failed reply without breaking the cycle."""
+    try:
+        from koru.agent_availability import learn_unavailability_from_reply
+
+        unavailable = learn_unavailability_from_reply(autopilot_ide, reply)
+    except OSError as exc:
+        _hp(f"  agent availability registry write failed: {exc}")
+        return
+    if unavailable is not None:
+        cycle_telemetry["agent_unavailability_learned"] = unavailable.reason
+        _hp(
+            "  → agent marked unavailable: "
+            f"ide={unavailable.agent_id} reason={unavailable.reason}"
+        )
+
+
 def apply_autopilot_drive_outcome(
     *,
     project: Path,
@@ -95,19 +118,12 @@ def apply_autopilot_drive_outcome(
         state.last_submit_unverified_ticket_id = waiting_ticket
 
     if not ok:
-        try:
-            from koru.agent_availability import learn_unavailability_from_reply
-
-            unavailable = learn_unavailability_from_reply(autopilot_ide, reply)
-        except OSError as exc:
-            _hp(f"  agent availability registry write failed: {exc}")
-        else:
-            if unavailable is not None:
-                cycle_telemetry["agent_unavailability_learned"] = unavailable.reason
-                _hp(
-                    "  → agent marked unavailable: "
-                    f"ide={unavailable.agent_id} reason={unavailable.reason}"
-                )
+        _learn_agent_unavailability(
+            autopilot_ide=autopilot_ide,
+            reply=reply,
+            cycle_telemetry=cycle_telemetry,
+            _hp=_hp,
+        )
 
     record_submit_drive_outcome(
         state,
