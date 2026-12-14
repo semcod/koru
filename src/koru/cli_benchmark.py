@@ -104,6 +104,12 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     if args.format == "json":
         out = {
             "task": task.key,
+            "objective": decision.objective,
+            "anomaly_class": decision.anomaly_class,
+            "paradigm": decision.paradigm,
+            "escalation_chain": list(decision.escalation_chain),
+            "fail_closed_halt": decision.fail_closed_halt,
+            "uribench_evidence_uris": list(decision.uribench_evidence_uris),
             "candidate": decision.candidate.id if decision.candidate else None,
             "client": decision.candidate.client if decision.candidate else None,
             "model": decision.candidate.model if decision.candidate else None,
@@ -113,7 +119,11 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         }
         print(json.dumps(out, indent=2))
     else:
-        print(f"Routing explanation for {task.key}:")
+        print(f"Routing explanation for {task.key} (objective={decision.objective}):")
+        if decision.anomaly_class:
+            print(f"  • UriBench anomaly={decision.anomaly_class} paradigm={decision.paradigm}")
+        if decision.escalation_chain:
+            print(f"  • Escalation chain: {', '.join(decision.escalation_chain)}")
         if decision.candidate:
             cand = decision.candidate
             model_name = cand.model or "default"
@@ -123,7 +133,7 @@ def _cmd_explain(args: argparse.Namespace) -> int:
             if decision.evidence_date:
                 print(f"  • Evidence date: {decision.evidence_date}")
         else:
-            print("  • No candidate found to satisfy task requirements.")
+            print(f"  • No candidate selected (reason={decision.reason}).")
     return 0
 
 

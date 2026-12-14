@@ -53,6 +53,7 @@ class ProbeResult:
     tokens: int | None = None
     cost: float | None = None
     detail: str = ""
+    quality_score: float | None = None
 
 
 @dataclass(frozen=True)
@@ -64,3 +65,9 @@ class Decision:
     samples: int = 0
     low_confidence: bool = True
     rejected: dict[str, str] = field(default_factory=dict)
+    objective: str = "quality_first"
+    anomaly_class: str | None = None
+    paradigm: str | None = None
+    escalation_chain: tuple[str, ...] = ()
+    fail_closed_halt: bool = False
+    uribench_evidence_uris: tuple[str, ...] = ()
