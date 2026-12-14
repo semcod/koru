@@ -1,0 +1,80 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-508",
+  "summary": "Adopt declarative wellmanifest/registry Policy DSL for Koru tool and interface registries",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-508/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/registry/**",
+    "tests/test_koru_registry_dsl.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "68c795989d75ed9cf6fa09431aadd4454e5fe75c",
+    "targetBranch": "main",
+    "outcome": "Compile docs/ai-tool-registry-2026.yaml and docs/interfaces/koru-interface-registry.yaml declaratively via src/registry/koru.registry.policy with SHA-256 sidecars and fail-closed verification tests.",
+    "nonGoals": [
+      "Alter existing Koru MCP server runtime or IDE autopilot launchers."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 9,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Compile declarative Policy DSL v1.1 projections + .meta.json sidecars with zero runtime dependencies.",
+      "components": [
+        {
+          "name": "koru-registry-dsl",
+          "paths": [
+            "src/registry/**",
+            "tests/test_koru_registry_dsl.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit cleanly; source registries remain unchanged."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest tests/test_koru_registry_dsl.py -q"
+        ],
+        "evidence": "2/2 unit tests pass including parity and fail-closed tamper/authority checks."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "GOV-PASS with 0 errors."
+      }
+    ]
+  }
+}
