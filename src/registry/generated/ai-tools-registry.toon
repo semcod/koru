@@ -1,0 +1,19 @@
+# wellmanifest.registry/toon@1 projection=KORU_AI_TOOLS_V1 schema=wellmanifest.registry/connectors/v1
+entries[17]{id,uri,source_kind,effects}:
+  bolt-new,connector://bolt-new,connector,read
+  codewhisperer,connector://codewhisperer,connector,read
+  cody,connector://cody,connector,read
+  cursor,connector://cursor,connector,read
+  gemini-code-assist,connector://gemini-code-assist,connector,read
+  github-copilot,connector://github-copilot,connector,read
+  grammarly,connector://grammarly,connector,read
+  jetbrains,connector://jetbrains,connector,read
+  lovable,connector://lovable,connector,read
+  n8n,connector://n8n,connector,read
+  notebooklm,connector://notebooklm,connector,read
+  perplexity,connector://perplexity,connector,read
+  replit,connector://replit,connector,read
+  tabnine,connector://tabnine,connector,read
+  v0,connector://v0,connector,read
+  windsurf,connector://windsurf,connector,read
+  zed,connector://zed,connector,read

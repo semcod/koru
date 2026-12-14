@@ -1,0 +1,59 @@
+DOCUMENT KORU_TOOL_AND_INTERFACE_REGISTRY
+VERSION 1
+LANGUAGE EN
+MODE STRICT
+PURPOSE "Declarative Policy DSL v1.1 compilation for semcod/koru AI tool and interface registries"
+POLICY "wellmanifest.registry/policy/v1"
+
+SOURCE KORU_AI_TOOLS
+  KIND = "connector"
+  ADAPTER = "json-entries@v1"
+  COLLECTION_KEY = "tools"
+  ROOTS = ["docs/ai-tool-registry-2026.yaml"]
+  SYMLINKS = "forbid"
+  PIN_MODE = "content-sha256"
+END
+
+SOURCE KORU_INTERFACES
+  KIND = "soa-service"
+  ADAPTER = "json-entries@v1"
+  COLLECTION_KEY = "interfaces"
+  ROOTS = ["docs/interfaces/koru-interface-registry.yaml"]
+  SYMLINKS = "forbid"
+  PIN_MODE = "content-sha256"
+END
+
+PROJECTION KORU_AI_TOOLS_V1
+  SCHEMA = "wellmanifest.registry/connectors/v1"
+  FORMAT = "repo-json@1"
+  OUTPUT = "src/registry/generated/ai-tools-registry.json"
+  ALSO_EMIT = ["toon@1"]
+  HASHES = ["artifactSha256", "semanticSha256"]
+  SORT_BY = ["id"]
+END
+
+PROJECTION KORU_INTERFACES_V1
+  SCHEMA = "koru.interface-registry/v1"
+  FORMAT = "repo-json@1"
+  OUTPUT = "src/registry/generated/koru-interfaces.json"
+  HASHES = ["artifactSha256", "semanticSha256"]
+  SORT_BY = ["id"]
+END
+
+RULE KORU-SEC-001 TYPE FORBIDDEN
+WHEN ENTRY.HAS_SECRET_LITERAL = TRUE OR ENTRY.IS_SYMLINK = TRUE
+FORBID INCLUDE
+DO RECORD REASON = "SECRET_OR_SYMLINK_FORBIDDEN"
+
+RULE KORU-TOOL-001 TYPE REQUIRED
+WHEN ENTRY.HAS_SECRET_LITERAL = FALSE AND ENTRY.IS_SYMLINK = FALSE AND SOURCE.ID = "KORU_AI_TOOLS"
+DO INCLUDE TARGET = KORU_AI_TOOLS_V1 TAG = "koru:ai-tool"
+
+RULE KORU-IFACE-001 TYPE REQUIRED
+WHEN ENTRY.HAS_SECRET_LITERAL = FALSE AND ENTRY.IS_SYMLINK = FALSE AND SOURCE.ID = "KORU_INTERFACES"
+DO INCLUDE TARGET = KORU_INTERFACES_V1 TAG = "koru:interface"
+
+ASSERT UNIQUE(KORU_AI_TOOLS_V1, "id")
+ASSERT UNIQUE(KORU_INTERFACES_V1, "id")
+ASSERT COUNT(KORU_AI_TOOLS_V1) >= 1
+ASSERT COUNT(KORU_INTERFACES_V1) >= 1

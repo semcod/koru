@@ -1,0 +1,23 @@
+{
+  "artifactSha256": "sha256:a3209dde11a5c3e2d2b8dada2d2f7adb682efee253a59bb5bdab175a9cc58c44",
+  "entryCount": 17,
+  "extraArtifacts": [
+    {
+      "artifactSha256": "sha256:a0bffb6a25a65acafa628b18f70f68bb196fac8e3c02f2296632323103c15394",
+      "format": "toon@1",
+      "path": "src/registry/generated/ai-tools-registry.toon"
+    }
+  ],
+  "generator": {
+    "name": "wellmanifest-registry",
+    "version": "0.1.0"
+  },
+  "projectionId": "KORU_AI_TOOLS_V1",
+  "schema": "wellmanifest.registry/sidecar/v1",
+  "semanticSha256": "sha256:97416438dfd8b1c4226ec7eeb39ce1afd594ce2a60d7c57dced9c630a33ea3e4",
+  "source": "src/registry/koru.registry.policy",
+  "specSha256": "sha256:cdbd3d568bc30c1d1cc8ffb9b2d397db1d3be8dba42dde1b8b7b24a1730c6d25",
+  "target": "src/registry/generated/ai-tools-registry.json",
+  "targetFormat": "repo-json@1",
+  "targetSchema": "wellmanifest.registry/connectors/v1"
+}

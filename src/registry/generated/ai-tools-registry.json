@@ -1,0 +1,269 @@
+{
+  "authority": "catalog_only_no_execution_grant",
+  "entries": [
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "bolt-new",
+      "name": "Bolt.new",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://bolt-new"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "codewhisperer",
+      "name": "Amazon CodeWhisperer",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://codewhisperer"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "cody",
+      "name": "Cody",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://cody"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "cursor",
+      "name": "Cursor",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://cursor"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "gemini-code-assist",
+      "name": "Gemini Code Assist",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://gemini-code-assist"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "github-copilot",
+      "name": "GitHub Copilot",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://github-copilot"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "grammarly",
+      "name": "Grammarly",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://grammarly"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "jetbrains",
+      "name": "JetBrains IDEs",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://jetbrains"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "lovable",
+      "name": "Lovable",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://lovable"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "n8n",
+      "name": "n8n",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://n8n"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "notebooklm",
+      "name": "NotebookLM",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://notebooklm"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "perplexity",
+      "name": "Perplexity",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://perplexity"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "replit",
+      "name": "Replit Agent",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://replit"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "tabnine",
+      "name": "Tabnine",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://tabnine"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "v0",
+      "name": "v0",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://v0"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "windsurf",
+      "name": "Windsurf",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://windsurf"
+    },
+    {
+      "content_sha256": "sha256:bc0317c365dd01d2f60b4f32bbc8259a574817d8bcf128478cb982badada5cc2",
+      "effects": [
+        "read"
+      ],
+      "id": "zed",
+      "name": "Zed",
+      "source_id": "KORU_AI_TOOLS",
+      "source_kind": "connector",
+      "source_path": "docs/ai-tool-registry-2026.yaml",
+      "tags": [
+        "koru:ai-tool"
+      ],
+      "uri": "connector://zed"
+    }
+  ],
+  "entry_count": 17,
+  "generated_by": "wellmanifest-registry/0.1.0",
+  "grants_execution_authority": false,
+  "projection_id": "KORU_AI_TOOLS_V1",
+  "schema": "wellmanifest.registry/projection/v1",
+  "source_dsl": "src/registry/koru.registry.policy",
+  "spec_sha256": "sha256:cdbd3d568bc30c1d1cc8ffb9b2d397db1d3be8dba42dde1b8b7b24a1730c6d25",
+  "target_schema": "wellmanifest.registry/connectors/v1",
+  "ttl": null
+}
