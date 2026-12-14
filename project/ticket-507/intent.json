@@ -27,7 +27,7 @@
   "conflictsWith": [],
   "integrationTicket": null,
   "delivery": {
-    "acceptedBaseSha": "7f6b97df2041ba01a54f06cbb750a2136ad9f8ca",
+    "acceptedBaseSha": "9945a2e7fb8b21d4ef5e5259288a9aeea6aa23b1",
     "targetBranch": "main",
     "outcome": "Integrate quality-first UriBench SSOT anomaly routing in Koru benchmark router with fail-open fallback.",
     "nonGoals": [
