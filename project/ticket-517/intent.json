@@ -1,0 +1,88 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-517",
+  "summary": "Preview bilingual Semcod tool descriptions through ApiFit in koru api ask",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-517/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koruapi/ask.py",
+    "src/koruapi/cli.py",
+    "tests/apifit/requirements.txt",
+    "tests/test_koruapi_ask.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d42ca808aff91838b93d3cf475e68d8b9843bd93",
+    "targetBranch": "main",
+    "outcome": "Preview bilingual Semcod tool descriptions through ApiFit in koru api ask",
+    "nonGoals": [
+      "No new execution paths, mutation, network providers, secrets, or changes to the deployment registry."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxAffectedComponents": 1,
+      "maxImplementationFiles": 4,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 1
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add a preview-only ask action using local Semcod contracts and the optional ApiFit library. Keep action, argv and tool identity constrained by Koru.",
+      "components": [
+        {
+          "name": "ask",
+          "paths": [
+            "src/koruapi/ask.py",
+            "src/koruapi/cli.py",
+            "tests/apifit/requirements.txt",
+            "tests/test_koruapi_ask.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "koru api ask PROMPT returns one read-only description preview in JSON."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit to remove the preview command."
+    },
+    "runtimeDependencies": [
+      "apifit==0.4.1 (optional offline pilot, Python 3.12+)"
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_koruapi_ask.py tests/test_koruapi.py tests/test_semcod_protocols.py"
+        ],
+        "evidence": "koru api ask returns inert Polish and English command previews from the current Semcod catalog via ApiFit or the native matcher when absent."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/test_koruapi_ask.py tests/test_koruapi.py tests/test_semcod_protocols.py"
+        ],
+        "evidence": "Reject unknown, conflicting or executable requests and never dispatch a tool, shell or model. Existing API entry points remain compatible."
+      }
+    ]
+  }
+}
