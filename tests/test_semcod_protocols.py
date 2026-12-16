@@ -10,6 +10,7 @@ import sys
 import threading
 from http.server import ThreadingHTTPServer
 
+import jsonschema
 import pytest
 
 from koru.semcod_slm import DIRECT
@@ -165,7 +166,6 @@ def test_real_http_and_local_check(tmp_path, monkeypatch):
 
 
 def test_schema_matches_action_boundaries():
-    jsonschema = pytest.importorskip("jsonschema")
     for name in ROLES:
         check = jsonschema.Draft202012Validator(definition(name)["inputSchema"])
         assert check.is_valid({})
@@ -175,20 +175,30 @@ def test_schema_matches_action_boundaries():
         assert check.is_valid({"action": "check", "path": "src"}) == (name in DIRECT)
 
 
-def test_live_wellmanifest_contracts(tmp_path):
-    """Run explicit conformance against the host checkout when configured."""
+def test_wellmanifest_contracts(tmp_path):
+    """Check all public shapes offline, plus upstream schemas when supplied."""
     from pathlib import Path
 
     source = os.environ.get("WELLMANIFEST_STANDARDS_ROOT")
-    if not source:
-        pytest.skip("Set WELLMANIFEST_STANDARDS_ROOT to check external standards")
-    jsonschema = pytest.importorskip("jsonschema")
+    fields = {
+        "api-registry": "schema version services endpoints",
+        "mcp-contract": "serverName version tools",
+        "api-contract": "endpoints",
+        "contracts": "schema revision expiresAt operations",
+        "dsl-command": "entity operation arguments",
+        "dsl-result": "success status data errors meta",
+        "process-uri": "uri",
+        "mcp-process-gateway": "schema mcp_method tool_name process_uri arguments receipt",
+    }
 
     def check(relative, payload):
-        schema = json.loads((Path(source) / relative).read_text())
-        if relative.startswith("mcp/"):
-            schema = schema["$defs"]["registry"]
-        jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(payload)
+        required = fields[Path(relative).name.split(".")[0]].split()
+        assert isinstance(payload, dict) and set(required) <= payload.keys()
+        if source is not None:
+            schema = json.loads((Path(source) / relative).read_text())
+            if relative.startswith("mcp/"):
+                schema = schema["$defs"]["registry"]
+            jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(payload)
 
     doc = contracts()
     for key, relative in {
@@ -198,6 +208,13 @@ def test_live_wellmanifest_contracts(tmp_path):
         "registry": "mcp/src/wellmanifest_mcp/schemas/contracts.json",
     }.items():
         check(relative, doc[key])
+    assert doc["api"]["schema"] == "wellmanifest.api-registry/v1"
+    assert doc["registry"]["schema"] == "wellmanifest.mcp/registry/v1"
+    assert set(doc["rest"]["endpoints"]) == {"dsl", "query", "schema"}
+    for op in doc["registry"]["operations"]:
+        assert op["effect"] == "read" and op["owner"] == "semcod/koru"
+        jsonschema.Draft202012Validator.check_schema(op["inputSchema"])
+        jsonschema.Draft202012Validator.check_schema(op["outputSchema"])
     for name in ROLES:
         command = {"entity": name, "operation": "query", "arguments": {}}
         check("nl-dsl-llm/schemas/dsl-command.schema.json", command)
@@ -205,3 +222,9 @@ def test_live_wellmanifest_contracts(tmp_path):
         check("nl-dsl-llm/schemas/dsl-result.schema.json", response)
         check("nl-uri-dsl-llm/schemas/process-uri.schema.json", {"uri": response["meta"]["canonicalDsl"]})
         check("nl-uri-dsl-llm/schemas/mcp-process-gateway.schema.json", response["data"]["gateway"])
+        gateway = response["data"]["gateway"]
+        assert gateway["process_uri"] == response["meta"]["canonicalDsl"] == f"proc://semcod/{name}"
+        assert gateway["tool_name"] == definition(name)["name"]
+        assert gateway["mcp_method"] == "tools/call"
+        assert gateway["receipt"]["urn"] == "urn:koru:semcod:" + response["meta"]["traceId"]
+        assert gateway["receipt"]["status"] == "succeeded" and response["success"]

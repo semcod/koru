@@ -35,7 +35,7 @@ def specs(spec):
     )
 
 
-def invoke(name: str | None, project: Path, method: str, body: dict) -> dict:
+def invoke_semcod(name: str | None, project: Path, method: str, body: dict) -> dict:
     """Bind the selected tool rather than trusting client-supplied selectors."""
     if not name and method == "schema" and body == {}:
         return contracts()
@@ -45,8 +45,8 @@ def invoke(name: str | None, project: Path, method: str, body: dict) -> dict:
     return dispatch(project, request)
 
 
-HANDLERS = {f"semcod.{name}": partial(invoke, name) for name in ROLES}
-HANDLERS["semcod"] = partial(invoke, None)
+HANDLERS = {f"semcod.{name}": partial(invoke_semcod, name) for name in ROLES}
+HANDLERS["semcod"] = partial(invoke_semcod, None)
 TOOLS = [definition(name) for name in ROLES] + [
     {
         "name": "koru_semcod",
@@ -65,7 +65,7 @@ def _mcp(name: str | None, args: dict) -> dict:
     root = Path(os.environ.get("KORU_PROJECT_ROOT") or Path.cwd())
     if not name and (not isinstance(args, dict) or set(args) != {"query"}):
         return dispatch(root, {})
-    return invoke(name, root, "run", args)
+    return invoke_semcod(name, root, "run", args)
 
 
 MCP = {definition(name)["name"]: partial(_mcp, name) for name in ROLES}
