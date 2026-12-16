@@ -10,6 +10,7 @@ from koruapi.mcp_server_ide import build_tool_schemas as _build_ide_tool_schemas
 from koruapi.mcp_server_nlp2oql import build_tool_schemas as _build_nlp2oql_tool_schemas
 from koruapi.mcp_server_planfile import build_tool_schemas as _build_planfile_tool_schemas
 from koruapi.mcp_server_testql import build_tool_schemas as _build_testql_tool_schemas
+from koruapi.semcod_adapters import TOOLS as _SEMCOD_TOOLS
 
 PROJECT_ROOT_DESCRIPTION = (
     "Absolute path to project root on disk. "
@@ -26,6 +27,7 @@ def build_tools(project_root_description: str = PROJECT_ROOT_DESCRIPTION) -> lis
         *_build_env2llm_tool_schemas(),
         *_build_testql_tool_schemas(),
         *_build_nlp2oql_tool_schemas(),
+        *_SEMCOD_TOOLS,
     ]
 
 

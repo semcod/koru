@@ -18,6 +18,7 @@ from koruapi.mcp_server_testql import TOOL_DISPATCH as _TESTQL_TOOL_DISPATCH
 from koruapi.mcp_server_transport import log_stderr as _transport_log_stderr
 from koruapi.mcp_server_transport import run_stdio_loop
 from koruapi.mcp_server_transport import write_json as _transport_write_json
+from koruapi.semcod_adapters import MCP, wrap_call
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "koru"
@@ -30,6 +31,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     **_ENV2LLM_TOOL_DISPATCH,
     **_TESTQL_TOOL_DISPATCH,
     **_NLP2OQL_TOOL_DISPATCH,
+    **MCP,
 }
 
 _NOTIFICATION_METHODS = frozenset(
@@ -46,6 +48,8 @@ _METHOD_HANDLERS: dict[str, Any] = build_method_handlers(
     tools=TOOLS,
     tool_dispatch=TOOL_DISPATCH,
 )
+
+_METHOD_HANDLERS["tools/call"] = wrap_call(_METHOD_HANDLERS["tools/call"])
 
 
 def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
