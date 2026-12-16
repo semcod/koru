@@ -35,6 +35,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("list", help="List integration catalog (JSON).")
 
+    ask = sub.add_parser("ask", help="Preview a Semcod tool description without executing it.")
+    ask.add_argument("prompt", help='For example, "opisz regix" or "describe fixos".')
+
     invoke = sub.add_parser("invoke", help="Invoke one integration.")
     invoke.add_argument("integration_id", help="Integration id, e.g. scan.apply")
     invoke.add_argument("--method", default="run", help="Method name (integration-specific).")
@@ -86,6 +89,21 @@ def _action_list(args: argparse.Namespace, rest: list[str], project: Path) -> in
     return 0
 
 
+def _action_ask(args: argparse.Namespace, rest: list[str], project: Path) -> int:
+    from .ask import preview
+
+    if rest:
+        print("koru api ask accepts a single quoted prompt", file=sys.stderr)
+        return 2
+    try:
+        result = preview(args.prompt)
+    except ValueError:
+        print("Use 'describe TOOL' or 'opisz TOOL' for a catalog entry.", file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
 def _action_invoke(args: argparse.Namespace, rest: list[str], project: Path) -> int:
     from koru.activity_log import activity
 
@@ -134,6 +152,7 @@ def _action_local(args: argparse.Namespace, rest: list[str], project: Path) -> i
 # Dispatch table: action name -> handler. Single source of truth for routing.
 _ACTIONS: dict[str, Callable[[argparse.Namespace, list[str], Path], int]] = {
     "list": _action_list,
+    "ask": _action_ask,
     "invoke": _action_invoke,
     "http": _action_serve,
     "serve": _action_serve,
