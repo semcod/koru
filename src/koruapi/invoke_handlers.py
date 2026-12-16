@@ -9,6 +9,8 @@ from functools import wraps
 from pathlib import Path
 from typing import Any
 
+from .semcod_adapters import HANDLERS as SEMCOD_HANDLERS
+
 
 class InvokeError(RuntimeError):
     pass
@@ -354,6 +356,7 @@ def _handle_tagi_auto(project: Path, method: str, payload: dict[str, Any]) -> di
 
 
 INTEGRATION_HANDLERS: dict[str, IntegrationHandler] = {
+    **SEMCOD_HANDLERS,
     "context.build": _handle_context_build,
     "doctor.run": _handle_doctor_run,
     "scan.apply": _handle_scan_apply,

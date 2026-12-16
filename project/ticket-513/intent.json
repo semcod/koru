@@ -1,0 +1,92 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-513",
+  "summary": "Expose Semcod through shared MCP API and bilingual URI contracts",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-513/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koruapi/integrations.py",
+    "src/koruapi/invoke_handlers.py",
+    "src/koruapi/mcp_server_runtime.py",
+    "src/koruapi/mcp_server_schema.py",
+    "src/koruapi/semcod_*.py",
+    "src/koruapi/server.py",
+    "tests/test_semcod_protocols.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "71a200e0afec867dbbc64e7fbb65d74f1624f8a9",
+    "targetBranch": "main",
+    "outcome": "Expose Semcod through shared MCP API and bilingual URI contracts",
+    "nonGoals": [
+      "Do not change remote authority, start arbitrary commands or modify unrelated worktrees."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 38,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 9,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 2
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Generate shared MCP, API and process URI operations for every registered Semcod tool and route deterministic Polish and English commands.",
+      "components": [
+        {
+          "name": "protocol-bindings",
+          "paths": [
+            "src/koruapi/integrations.py",
+            "src/koruapi/invoke_handlers.py",
+            "src/koruapi/mcp_server_runtime.py",
+            "src/koruapi/mcp_server_schema.py",
+            "src/koruapi/semcod_*.py",
+            "src/koruapi/server.py",
+            "tests/test_semcod_protocols.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose Semcod through shared MCP API and bilingual URI contracts"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the additive protocol adapters and retain prior operations."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_semcod_protocols.py tests/test_semcod_slm.py tests/test_mcp_server.py"
+        ],
+        "evidence": "Generate shared MCP, API and process URI operations for every registered Semcod tool and route deterministic Polish and English commands."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/test_semcod_protocols.py tests/test_semcod_slm.py tests/test_mcp_server.py"
+        ],
+        "evidence": "Validate all tool inputs and project boundaries, distinguish observed measurements from reported evidence and refuse unsupported execution."
+      }
+    ]
+  }
+}
