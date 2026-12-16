@@ -1,0 +1,97 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-511",
+  "summary": "Bridge verified GitEv slice jobs into Koru repair run facts",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-511/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/repair_runs/gitev_slm.py",
+    "tests/test_repair_runs_gitev_slm.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "64bba92967b73d36b5127e5b6c3bea6f14e587c9",
+    "targetBranch": "main",
+    "outcome": "Provide one verified GitEv request per Koru repair iteration and retain only its typed metadata.",
+    "nonGoals": [
+      "Change task routing, execute generated code or alter the separate single-file pilot."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxAffectedComponents": 1,
+      "maxImplementationFiles": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 1
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use the existing context broker and the optional verified GitEv reader on each dispatch.",
+      "components": [
+        {
+          "name": "repair-runs",
+          "paths": [
+            "src/koru/repair_runs/gitev_slm.py",
+            "tests/test_repair_runs_gitev_slm.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "koru.repair_runs.gitev_slm.prepare_slice"
+      ],
+      "dataChanges": [
+        {
+          "kind": "component-local-state",
+          "component": "repair-runs",
+          "description": "Record a versioned slice observation in the existing fact store."
+        }
+      ],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Stop calling the opt-in adapter. Existing observations can remain."
+    },
+    "runtimeDependencies": [
+      "gitev with slm.verified_request (optional)"
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_repair_runs_gitev_slm.py"
+        ],
+        "evidence": "Store only typed metadata and verify idempotence."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/test_repair_runs_gitev_slm.py"
+        ],
+        "evidence": "Verify refusal on drift or a mismatched request."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python -m pytest -q tests/test_repair_runs_gitev_slm.py tests/test_repair_context_broker.py"
+        ],
+        "evidence": "Run a real GitEv plan through the SQLite broker and restart it."
+      }
+    ]
+  }
+}
