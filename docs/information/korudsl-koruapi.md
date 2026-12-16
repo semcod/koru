@@ -1,5 +1,5 @@
 ---
-{"schema":"wellmanifest.docs/document/v1","id":"korudsl-koruapi","kind":"information","version":2,"title":"korudsl and koruapi public integration surfaces","status":"accepted","owner":"semcod/koru","created":"2026-12-10","updated":"2026-12-16","review_after":"2027-06-10","source_revision":"398cf9e9a33967667a11ac41598db583a5a2a2e8","affected_repositories":["semcod/koru"],"evidence":["https://github.com/semcod/koru/blob/main/scripts/public_api_inventory.py","https://github.com/semcod/koru/blob/398cf9e9a33967667a11ac41598db583a5a2a2e8/tests/test_semcod_protocols.py"],"scope":"repository"}
+{"schema":"wellmanifest.docs/document/v1","id":"korudsl-koruapi","kind":"information","version":3,"title":"korudsl and koruapi public integration surfaces","status":"accepted","owner":"semcod/koru","created":"2026-12-10","updated":"2026-12-16","review_after":"2027-06-10","source_revision":"35cc748312200d7cb94bf4d8e3f7f05c0c6663ab","affected_repositories":["semcod/koru"],"evidence":["https://github.com/semcod/koru/blob/main/scripts/public_api_inventory.py","https://github.com/semcod/koru/blob/35cc748312200d7cb94bf4d8e3f7f05c0c6663ab/tests/test_semcod_protocols.py"],"scope":"repository"}
 ---
 
 # korudsl and koruapi public integration surfaces
@@ -84,7 +84,7 @@ inventory lookup or supplied evidence describes that operation only.
 | --- | --- | --- |
 | `"describe"` (default) | Every entry | Discover the installation signal and input schema. No analyzer runs. |
 | `"evidence"` | Every entry | Review caller-reported integer counters. Require at least one check and a nonnegative issue count. |
-| `"check"` | Regix, Code2LLM, Code2Logic, Redup, Testless, TestQL, Docval, Vallm and Pyqual | Run the registered local analyzer. Require an applicable scope and a working executable. |
+| `"check"` | Regix, Code2LLM, Code2Logic, Redup, Testless, TestQL, Docval, Vallm, Pyqual, Testwins, SUMD, Mdflow and Planfile | Run the registered local analyzer. Require an applicable scope and a working executable. |
 
 Paths are relative to the project selected by the host. Use a single file for
 Vallm, a folder containing `pyqual.yaml` for Pyqual and a documentation folder
@@ -118,6 +118,54 @@ The exported Dockuri registry is a disabled, expiring discovery snapshot.
 It cannot grant execution authority or provide durable replay. The adapters
 belong to Koru. Clients can connect to the shared Koru server for all 38 tools.
 
+#### Scoped validation and Planfile repairs
+
+| Analyzer | Input | Result |
+| --- | --- | --- |
+| Testwins | YAML file or directory with `configs/audit.yaml` | Validates the audit configuration without launching a browser. |
+| SUMD | Markdown file or directory with `SUMD.md` | Counts known document validation errors. A malformed validator response makes the measurement incomplete. |
+| Mdflow | Markdown file or directory with `README.md` | Counts headings, code blocks and links. Generated Markdown stays in scratch storage. |
+| Planfile | Project root with `.planfile/config.yaml` | Reads all sprints through `executable-queue` and returns aggregate counts. No ticket bodies are returned. |
+
+Use an installed Planfile CLI with `executable-queue` support. If the project
+environment shadows a compatible executable, set `KORU_PLANFILE_CMD` on the
+host to its absolute path ending in `/planfile`, without arguments. The
+adapter reports `"unsupported_version"` for an unrecognized queue command.
+A count of blocked tickets describes queue state and does not fail the scan.
+
+Preview proposals in the target checkout. Use the same options on the write
+command after reviewing the output.
+
+```bash
+koru scan --semcod-tool mdflow --path README.md --format json
+koru scan --semcod-tool planfile --format json
+koru scan --semcod-tool regix --path src --limit 1 --format json
+```
+
+Adding `--apply` to an explicit local scan can create tickets and trigger
+the project's configured tracker synchronization. Use `KORU_PLANFILE_SYNC=0`
+for local-only creation. MCP, HTTP and the generic Semcod integration expose
+read-only checks. Ticket creation is available through the scan CLI.
+
+```bash
+KORU_PLANFILE_SYNC=0 koru scan --semcod-tool regix --path src --limit 1 --format json --apply
+```
+
+Only complete scans of fresh local observations can write. Imported reports
+and artifact scans cannot be applied. Confirmed errors take priority over
+warnings. An optional `--slm qwen3:4b` selection ranks findings of equal
+priority. Koru applies the limit before duplicate detection. A repeated
+finding for the same tool, category and scope can therefore consume the
+limit without creating a ticket. Fleet admission can block creation or
+restrict the batch to one ticket.
+
+Inspect `$.planfile.suggestions`, `$.planfile.applied`,
+`$.planfile.skipped_as_duplicate` and `$.planfile.skipped_create_failed`.
+A successful write preserves the original quality result. Exit code 1 means
+a quality gate failed. Code 2 indicates incomplete coverage, invalid input,
+denied admission or a failed write. A complete scan without failed gates
+returns 0. Creating a ticket does not execute the repair.
+
 #### Coverage and verification
 
 On 2026-12-16 the local source survey matched 35 of the 38 catalog entries to
@@ -129,8 +177,8 @@ example alone cannot confirm a running server. Check a native server with
 `tools/list` and a read-only `tools/call` before relying on it.
 
 For all 38 Koru adapters, verify that `"describe"` and `"evidence"` return
-`"executed":false`. Only the nine analyzers listed above accept `"check"`.
-For the remaining 29 entries the caller supplies the counters. Keep the
+`"executed":false`. Only the 13 analyzers listed above accept `"check"`.
+For the remaining 25 entries the caller supplies the counters. Keep the
 original report alongside its receipt. To extend execution coverage, first
 define the allowed command and scope, parse a real result, test failures
 and confirm that MCP, HTTP and CLI agree on the result.
