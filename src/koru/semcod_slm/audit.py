@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import re
 from collections import Counter
 from http.client import HTTPException
 from pathlib import Path
@@ -11,54 +9,15 @@ from pathlib import Path
 from koru.semcod_tools import detect_semcod_tools
 
 from . import DIRECT, collect, local
+from .evidence import import_evidence as import_evidence
+from .evidence import recommendations as recommendations
 
 
-def recommendations(tool: str, values: dict) -> list[dict]:
-    """Map observed counters to a fixed vocabulary of review actions."""
-    numbers = {key: value for key, value in values.items() if type(value) is int}
-    result = []
+def _artifact_counts(scope: Path) -> Counter:
+    """Keep the original source for pre-existing report findings."""
+    from koru.scan_artifacts import scan_semcod_quality_artifacts
 
-    def add(category: str, title: str) -> None:
-        """Reuse only integer metrics in the model-facing summary."""
-        result.append({"tool": tool, "category": category, "title": title, "counters": numbers})
-
-    if values.get("errors") or values.get("warnings"):
-        add("quality_gates", "Address failed documentation and maintainability thresholds before warnings")
-    if values.get("max_cc", 0) > 10:
-        add("complexity", "Cover the highest-complexity branches before extracting smaller functions")
-    if values.get("duplicates"):
-        add("duplicates", "Compare duplicate fragments and their ownership before consolidating")
-    if values.get("test_candidates"):
-        add("coverage", "Check candidate test gaps against existing tests and contracts")
-    if any(n for key, n in numbers.items() if key.startswith("chunks_")):
-        add("documentation", "Review empty, invalid or obsolete documentation sections")
-    if values.get("syntax_error") or values.get("issues"):
-        add("validation", "Investigate the reported validation failures")
-    if values.get("artifact_findings"):
-        add("report", "Review existing Koru quality signals for this tool")
-    return result
-
-
-def import_evidence(report: Path) -> dict:
-    """Common counter format for additional Semcod tools, including non-CLI tools."""
-    data = json.loads(collect.read(report))
-    if not isinstance(data, dict) or data.get("schema") != "koru.semcod-evidence/v1":
-        raise ValueError("Expected koru.semcod-evidence/v1")
-    rows = data.get("results")
-    if not isinstance(rows, list) or not 1 <= len(rows) <= 128:
-        raise ValueError("Expected 1 to 128 tool results")
-    results = {}
-    for row in rows:
-        if not isinstance(row, dict) or set(row) != {"tool", "checks", "issues"}:
-            raise ValueError("Each result requires tool, checks and issues")
-        tool = row["tool"]
-        if not isinstance(tool, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", tool) or tool in results:
-            raise ValueError("Expected unique Semcod tool identifiers")
-        metrics = {key: collect.number(row[key]) for key in ("checks", "issues")}
-        if not metrics["checks"]:
-            raise ValueError("Evidence requires at least one check")
-        results[tool] = metrics
-    return results
+    return Counter(item.signal.split("_")[0] for item in scan_semcod_quality_artifacts(scope))
 
 
 def _observations(
@@ -81,22 +40,23 @@ def _observations(
         for tool, values in import_evidence(evidence).items():
             observe(tool, "import", {"status": "observed", "metrics": values})
     if artifacts:
-        from koru.scan_artifacts import scan_semcod_quality_artifacts
-
-        signals = scan_semcod_quality_artifacts(scope)
-        for tool, n in Counter(item.signal.split("_")[0] for item in signals).items():
+        for tool, n in _artifact_counts(scope).items():
             observe(tool, "artifact", {"status": "observed", "metrics": {"artifact_findings": n}})
 
     defaults = DIRECT if include_checks or not evidence else ()
     for tool in dict.fromkeys(tools or defaults):
-        if tool not in DIRECT:
-            raise ValueError("Unknown analyzer")
-        result = collect.collect(tool, catalog[tool].command, scope, project)
-        if tools and result["status"] == "not_applicable":
-            raise ValueError(f"{tool} cannot analyze the selected path")
-        observe(tool, "cli", result)
-
+        observe(tool, "cli", _direct(tool, catalog, scope, project, explicit=bool(tools)))
     return observations
+
+
+def _direct(tool: str, catalog: dict, scope: Path, project: Path, *, explicit: bool) -> dict:
+    """Return one report and flag unsupported scopes on explicit requests."""
+    if tool not in DIRECT:
+        raise ValueError("Unknown analyzer")
+    result = collect.collect(tool, catalog[tool].command, scope, project)
+    if explicit and result["status"] == "not_applicable":
+        raise ValueError(f"{tool} cannot analyze the selected path")
+    return result
 
 
 def _advise(model: str | None, candidates: list[dict]) -> dict:
@@ -116,6 +76,11 @@ def _advise(model: str | None, candidates: list[dict]) -> dict:
     return advisor
 
 
+def _failed(row: dict) -> bool:
+    """A warning or queue backlog alone is not a failed gate."""
+    return any(row.get(key) for key in ("errors", "syntax_error", "issues"))
+
+
 def _verdict(observations: list[dict], advisor: dict) -> tuple[str, str]:
     """Fail on observed errors even when the remaining checks are incomplete."""
     observed = [row["metrics"] for row in observations if row["status"] == "observed"]
@@ -124,8 +89,7 @@ def _verdict(observations: list[dict], advisor: dict) -> tuple[str, str]:
     status = "partial" if partial else "complete"
     if not observed:
         status = "unavailable"
-    blocked = any(row.get(key) for row in observed for key in ("errors", "syntax_error", "issues"))
-    if blocked:
+    if any(_failed(row) for row in observed):
         return status, "failed"
     return status, "no_failures_observed" if status == "complete" else "unknown"
 

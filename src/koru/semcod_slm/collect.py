@@ -4,62 +4,46 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import signal
 import subprocess
 import tempfile
 from pathlib import Path
 
-from . import command, target
+from . import command, structured, target
+from .structured import MAX_BYTES as MAX_BYTES
+from .structured import location as location
+from .structured import number as number
+from .structured import read as read
 
-MAX_BYTES = 16 * 1024 * 1024
 TIMEOUT = 60
 
 
-def read(path: Path) -> str:
-    """Read a bounded UTF-8 report from a regular file."""
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
-        raise ValueError("invalid or oversized report")
-    with path.open("rb") as stream:
-        raw = stream.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise ValueError("oversized report")
-    return raw.decode("utf-8")
-
-
-def number(value: object) -> int:
-    """Accept only non-negative integer counters within a fixed budget."""
-    if type(value) is not int or not 0 <= value <= 1_000_000_000:
-        raise ValueError("invalid metric")
-    return value
-
-
-def location(base: Path, raw: str, project: Path) -> str:
-    """Keep reported source locations within the selected scope."""
-    # Reports may use absolute paths. Resolve links before comparing either boundary.
-    result = (base / raw).resolve().relative_to(project)
-    if not (project / result).is_file() or not result.is_relative_to(base.relative_to(project)):
-        raise ValueError("unknown source")
-    return str(result)
-
-
 def _regix(data: dict, path: Path, project: Path) -> dict:
-    """Validate gate totals and retain up to 24 relevant source locations."""
+    """Check both severity totals and only return actionable error locations."""
     errors, warnings = number(data["errors"]), number(data["warnings"])
     violations = data["violations"]
     if not isinstance(violations, list) or len(violations) != errors + warnings:
         raise ValueError("Inconsistent gate report")
-    result = {"errors": errors, "warnings": warnings}
-    if sum(v["severity"] == "error" for v in violations) != errors:
-        raise ValueError("Inconsistent error count")
-    for key in ("docstring_coverage", "mi", "cc"):
-        result[key] = sum(v["metric"] == key and v["severity"] == "error" for v in violations)
-    result["locations"] = [
+    failed = [v for v in violations if v["severity"] == "error"]
+    if len(failed) != errors or sum(v["severity"] == "warning" for v in violations) != warnings:
+        raise ValueError("Inconsistent severity counts")
+    keys = ("docstring_coverage", "mi", "cc")
+    result = {key: sum(v["metric"] == key for v in failed) for key in keys}
+    return {
+        **result,
+        "errors": errors,
+        "warnings": warnings,
+        "locations": _error_locations(failed, keys, path, project),
+    }
+
+
+def _error_locations(rows: list, keys: tuple, path: Path, project: Path) -> list:
+    """Retain at most 24 scoped locations for known metric categories."""
+    return [
         {"file": location(path, v["file"], project), "metric": v["metric"]}
-        for v in violations
-        if v["severity"] == "error" and v.get("file") and v["metric"] in ("docstring_coverage", "mi", "cc")
+        for v in rows
+        if v.get("file") and v["metric"] in keys
     ][:24]
-    return result
 
 
 def _code2llm(data: dict, path: Path, project: Path) -> dict:
@@ -97,39 +81,30 @@ def _redup(data: dict, path: Path, project: Path) -> dict:
     }
 
 
-def _test_summary(tool: str, raw: str) -> dict:
-    """Recognize the two supported console summaries."""
-    if tool == "testless" and "No missing tests" in raw:
-        return {"test_candidates": 0}
-    pattern, key = (
-        (r"Missing tests \((\d+)\)", "test_candidates")
-        if tool == "testless"
-        else (r"Test Patterns Found:\s*(\d+)", "test_patterns")
-    )
-    match = re.search(pattern, raw)
-    if not match:
-        raise ValueError("unrecognized report")
-    return {key: number(int(match[1]))}
-
-
 def metrics(tool: str, raw: str, path: Path, project: Path) -> dict:
     """Decode an analyzer result into local locations and numeric counters."""
-    if tool == "pyqual":
-        return {"config_valid": 1}
+    if tool in {"testwins", "pyqual", "sumd"}:
+        return structured.configuration(tool, raw, path)
+    if tool == "planfile":
+        return structured.queue_totals(raw, path)
+    if tool == "mdflow":
+        return structured.markdown_totals(raw)
     if tool in ("testless", "testql"):
-        return _test_summary(tool, raw)
+        return structured.test_summary(tool, raw)
+    return _analysis(tool, raw, path, project)
+
+
+def _analysis(tool: str, raw: str, path: Path, project: Path) -> dict:
+    """Extract metrics from source analyzer JSON reports."""
     # Vallm may emit a human-readable banner before the JSON document.
     if tool == "vallm":
         raw = raw[raw.index("{") :]
     data = json.loads(raw)
-    if tool == "regix":
-        return _regix(data, path, project)
-    if tool == "code2llm":
-        return _code2llm(data, path, project)
+    reader = {"regix": _regix, "code2llm": _code2llm, "redup": _redup}.get(tool)
+    if reader:
+        return reader(data, path, project)
     if tool == "code2logic":
         return {key: number(data["statistics"][key]) for key in ("files", "lines")}
-    if tool == "redup":
-        return _redup(data, path, project)
     if tool == "docval":
         return {
             key: number(data["summary"][key])
@@ -149,7 +124,7 @@ def metrics(tool: str, raw: str, path: Path, project: Path) -> dict:
 
 def execute(argv: list[str], work: Path) -> int:
     """Run one installed analyzer and stop its process group on timeout."""
-    env = {**os.environ, "AUTO_UPGRADE": "0", "NO_COLOR": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {**os.environ, "AUTO_UPGRADE": "0", "NO_AUTOUPDATE": "1", "NO_COLOR": "1", "PYTHONDONTWRITEBYTECODE": "1"}
     with (work / "stdout").open("wb") as stream, (work / "stderr").open("wb") as errors:
         with subprocess.Popen(
             argv,
@@ -173,12 +148,30 @@ def execute(argv: list[str], work: Path) -> int:
                 raise
 
 
-def _result(tool: str, code: int, work: Path, report: str, path: Path, project: Path) -> dict:
-    """Distinguish incomplete runs from analyzers with a nonzero finding status."""
+def _diagnostic(tool: str, code: int, work: Path) -> dict | None:
+    """Distinguish unavailable executables from known negative validator results."""
     if code and (work / "stderr").exists():
         with (work / "stderr").open("rb") as stream:
-            if b"ModuleNotFoundError:" in stream.read(8192):
+            err = stream.read(8192)
+            if tool == "planfile" and b"No such command 'executable-queue'" in err:
+                return {
+                    "status": "unsupported_version",
+                    "exit_code": code,
+                    "requires": "planfile executable-queue",
+                    "setting": "KORU_PLANFILE_CMD",
+                }
+            if b"ModuleNotFoundError:" in err:
                 return {"status": "missing_dependency", "exit_code": code}
+    if tool == "sumd" and code == 1:
+        return {"status": "observed", "metrics": structured.sumd_issues(read(work / "stderr"))}
+    return None
+
+
+def _result(tool: str, code: int, work: Path, report: str, path: Path, project: Path) -> dict:
+    """Distinguish incomplete runs from analyzers with a nonzero finding status."""
+    diagnostic = _diagnostic(tool, code, work)
+    if diagnostic is not None:
+        return diagnostic
     # Regix and Vallm use exit 1 both for findings and for runtime failures.
     # Accept that status only if a parsed report corroborates the failure.
     if code and not (code == 1 and tool in ("regix", "vallm")):
@@ -191,16 +184,30 @@ def _result(tool: str, code: int, work: Path, report: str, path: Path, project: 
     return {"status": "observed", "metrics": result}
 
 
+def _configured_cli(binary: str) -> bool:
+    """Disallow shell syntax, extra arguments and project-relative executables."""
+    path = Path(binary)
+    return path.is_absolute() and path.name == "planfile" and path.is_file() and os.access(path, os.X_OK)
+
+
 def collect(tool: str, binary: str | None, scope: Path, project: Path) -> dict:
     """Report availability, failure or measured results for a single tool."""
     path = target(tool, scope)
     if path is None:
         return {"status": "not_applicable"}
+    if tool == "planfile" and "KORU_PLANFILE_CMD" in os.environ:
+        # Only a single host-configured executable is eligible for the read-only adapter.
+        binary = os.environ["KORU_PLANFILE_CMD"]
+        if not _configured_cli(binary):
+            return {"status": "invalid_configuration", "setting": "KORU_PLANFILE_CMD"}
     if not binary:
         return {"status": "missing"}
     try:
         path = path.resolve(strict=True)
         path.relative_to(project)
+        path.relative_to(scope)
+        if tool == "planfile" and path != project:
+            return {"status": "not_applicable"}
         args, report = command(tool, path)
         with tempfile.TemporaryDirectory(prefix="koru-check-") as directory:
             work = Path(directory)
