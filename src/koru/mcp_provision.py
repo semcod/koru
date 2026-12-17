@@ -79,6 +79,20 @@ def _resolved_koru_command() -> str:
     return found if found else "koru"
 
 
+def _koru_command_runnable(command: Any) -> bool:
+    """Return False only for a command given as a path that is not executable.
+
+    A bare name such as ``koru`` is resolved by the IDE's own PATH, which the
+    provisioning process cannot see, so it is accepted as configured.
+    """
+    if not isinstance(command, str) or not command.strip():
+        return False
+    if os.sep not in command and "/" not in command:
+        return True
+    path = Path(os.path.expanduser(command))
+    return path.is_file() and os.access(path, os.X_OK)
+
+
 def _koru_mcp_entry(project: Path | None = None) -> dict[str, Any]:
     """Build the MCP server entry for koru (stdio transport)."""
     env = {"KORU_PROJECT_ROOT": "${workspaceFolder}"}
@@ -138,6 +152,14 @@ def koru_mcp_configured(project: Path, ide: str) -> tuple[bool, str]:
             return False, f"nie można odczytać {rel}: {exc}"
         servers = data.get("mcpServers") or {}
         if isinstance(servers, dict) and "koru" in servers:
+            entry = servers["koru"]
+            command = entry.get("command") if isinstance(entry, dict) else None
+            if not _koru_command_runnable(command):
+                return (
+                    False,
+                    f"„koru” w {rel} wskazuje polecenie, którego nie można uruchomić: "
+                    f"{command} — task koru:mcp:bootstrap, potem Reload Window",
+                )
             return True, f"serwer „koru” w {rel}"
     expected = " / ".join(candidates)
     return (
@@ -148,7 +170,7 @@ def koru_mcp_configured(project: Path, ide: str) -> tuple[bool, str]:
 
 
 def _maybe_upgrade_koru_command(servers: dict[str, Any]) -> bool:
-    """If ``koru`` is registered with a bare ``command``, rewrite to absolute path.
+    """Rewrite a bare or non-runnable ``koru`` command to the resolved absolute path.
 
     Returns True when ``servers`` was mutated (caller should persist config).
     """
@@ -161,7 +183,9 @@ def _maybe_upgrade_koru_command(servers: dict[str, Any]) -> bool:
     if not isinstance(entry, dict):
         return False
     cur = entry.get("command")
-    if cur == "koru":
+    if cur == resolved:
+        return False
+    if cur == "koru" or not _koru_command_runnable(cur):
         entry["command"] = resolved
         return True
     return False

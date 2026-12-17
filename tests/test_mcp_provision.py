@@ -321,3 +321,91 @@ def test_ensure_koru_mcp_not_disabled_handles_zed_context_servers(
     koru = payload["context_servers"]["koru"]
     assert "disabled" not in koru
     assert koru["command"] == str(fake_koru)
+
+
+def _write_vscode_koru(project: Path, command: str) -> Path:
+    cfg = project / ".vscode" / "mcp.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(
+        json.dumps({"mcpServers": {"koru": {"command": command, "args": ["mcp-serve"]}}}),
+        encoding="utf-8",
+    )
+    return cfg
+
+
+def _fake_koru(tmp_path: Path, monkeypatch) -> Path:
+    fake = tmp_path / "bin" / "koru"
+    fake.parent.mkdir(parents=True, exist_ok=True)
+    fake.write_text("#!/bin/sh\necho\n", encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setattr(
+        mcp_provision.shutil, "which", lambda _c: str(fake) if _c == "koru" else None
+    )
+    return fake
+
+
+def test_koru_mcp_configured_rejects_missing_absolute_command(tmp_path: Path) -> None:
+    missing = str(tmp_path / "usr-local-bin" / "koru")
+    _write_vscode_koru(tmp_path, missing)
+
+    ok, detail = mcp_provision.koru_mcp_configured(tmp_path, "vscode")
+
+    assert ok is False
+    assert missing in detail
+    assert "koru:mcp:bootstrap" in detail
+
+
+def test_koru_mcp_configured_rejects_non_executable_command(tmp_path: Path) -> None:
+    script = tmp_path / "koru-not-executable"
+    script.write_text("#!/bin/sh\n", encoding="utf-8")
+    script.chmod(0o644)
+    _write_vscode_koru(tmp_path, str(script))
+
+    ok, _ = mcp_provision.koru_mcp_configured(tmp_path, "vscode")
+
+    assert ok is False
+
+
+def test_koru_mcp_configured_accepts_existing_absolute_command(tmp_path: Path, monkeypatch) -> None:
+    fake = _fake_koru(tmp_path, monkeypatch)
+    _write_vscode_koru(tmp_path, str(fake))
+
+    ok, _ = mcp_provision.koru_mcp_configured(tmp_path, "vscode")
+
+    assert ok is True
+
+
+def test_provision_repairs_missing_absolute_command(tmp_path: Path, monkeypatch) -> None:
+    fake = _fake_koru(tmp_path, monkeypatch)
+    cfg = _write_vscode_koru(tmp_path, str(tmp_path / "usr-local-bin" / "koru"))
+
+    result = mcp_provision.provision_vscode(tmp_path, dry_run=False)
+
+    assert result["action"] == "updated"
+    payload = json.loads(cfg.read_text(encoding="utf-8"))
+    assert payload["mcpServers"]["koru"]["command"] == str(fake)
+    assert mcp_provision.koru_mcp_configured(tmp_path, "vscode")[0] is True
+
+
+def test_provision_keeps_working_absolute_command(tmp_path: Path, monkeypatch) -> None:
+    _fake_koru(tmp_path, monkeypatch)
+    other = tmp_path / "opt" / "koru"
+    other.parent.mkdir(parents=True)
+    other.write_text("#!/bin/sh\n", encoding="utf-8")
+    other.chmod(0o755)
+    cfg = _write_vscode_koru(tmp_path, str(other))
+
+    result = mcp_provision.provision_vscode(tmp_path, dry_run=False)
+
+    assert result["action"] == "already_configured"
+    assert json.loads(cfg.read_text(encoding="utf-8"))["mcpServers"]["koru"]["command"] == str(other)
+
+
+def test_auto_provision_repairs_stale_vscode_command(tmp_path: Path, monkeypatch) -> None:
+    fake = _fake_koru(tmp_path, monkeypatch)
+    cfg = _write_vscode_koru(tmp_path, "/nonexistent/usr/local/bin/koru")
+
+    rows = mcp_provision.auto_provision_koru_mcp(tmp_path, "vscode")
+
+    assert [row["action"] for row in rows] == ["updated"]
+    assert json.loads(cfg.read_text(encoding="utf-8"))["mcpServers"]["koru"]["command"] == str(fake)
