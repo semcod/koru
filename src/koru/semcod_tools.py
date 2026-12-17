@@ -109,8 +109,9 @@ _TOOLS: tuple[tuple[str, str, str, str | None], ...] = (
         "protogate",
     ),
     ("rebuild", "git history walker / quality replay", "rebuild walk / rebuild serve", "rebuild"),
-    ("mdflow", "markdown dependency analyzer", "mdflow graph / mdflow check", "mdflow"),
-    ("metrun", "execution intelligence and bottlenecks", "metrun run / metrun report", "metrun"),
+    ("mdflow", "markdown dependency analyzer", "mdflow analyze <file> / mdflow scan <dir>", "mdflow"),
+    ("metrun", "execution intelligence and bottlenecks", "metrun profile <script> / metrun scan <script>", "metrun"),
+    ("bottlenecks", "code, runtime and pipeline bottleneck finder", "bottlenecks code <path>", "bottlenecks"),
     ("tillm", "shell LLM client control plane", "tillm drive --client <id>", "tillm"),
 )
 

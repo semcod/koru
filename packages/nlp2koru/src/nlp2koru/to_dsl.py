@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -52,6 +53,31 @@ class KoruPlan:
 
     steps: list[KoruIntent] = field(default_factory=list)
     use_llm: bool = False
+
+
+def _refuse_semcod_request(text: str) -> None:
+    """Leave exact Semcod requests to their registry instead of a control verb.
+
+    "sprawdz regix" names a read operation there, while the action rules below
+    would turn it into an installation.
+    """
+    if len(text.split()) != 2:
+        return
+    try:
+        from koruapi.semcod_execute import resolve
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"koru", "koruapi"}:
+            raise
+        return
+    try:
+        name, args, _ = resolve({"query": text})
+    except ValueError:
+        return
+    body = json.dumps(args, separators=(",", ":"))
+    raise ValueError(
+        f"semcod.{name} is a registry operation, not a Koru control command. "
+        f"Use: koru api invoke semcod.{name} --body '{body}'"
+    )
 
 
 def _refactor_intent(text: str) -> bool:
@@ -111,6 +137,7 @@ def to_dsl_lines(
     use_llm: bool = False,
     llm_model: str | None = None,
 ) -> list[str]:
+    _refuse_semcod_request(text)
     if use_llm:
         from nlp2koru.llm_backend import llm_plan
 
@@ -146,6 +173,7 @@ def to_dsl(
     llm_model: str | None = None,
 ) -> str:
     """Return one canonical DSL line without dispatching it."""
+    _refuse_semcod_request(prompt)
     context = default_file or project
     if use_llm:
         from nlp2koru.llm_backend import nl_to_dsl_line
