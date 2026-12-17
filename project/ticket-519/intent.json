@@ -1,0 +1,93 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-519",
+  "summary": "Align Semcod operation choice in nlp2koru with the shared registry",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-519/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/nlp2koru/src/nlp2koru/apply.py",
+    "packages/nlp2koru/src/nlp2koru/to_dsl.py",
+    "packages/nlp2koru/tests/test_semcod_parity.py",
+    "src/koru/semcod_tools.py",
+    "tests/test_semcod_contract.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f617f4d39d6148ea0b2bbb05e839360c6f68215e",
+    "targetBranch": "main",
+    "outcome": "One meaning for Semcod requests across the registry and nlp2koru",
+    "nonGoals": [
+      "No new registry, execution path, model call or check mode for Diagit and Bottlenecks."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 5,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep koru.semcod_tools as the only Semcod catalog. nlp2koru asks koruapi.semcod_execute.resolve and refuses its exact phrases instead of mapping them to control verbs.",
+      "components": [
+        {
+          "name": "semcod-catalog",
+          "paths": [
+            "src/koru/semcod_tools.py",
+            "tests/test_semcod_contract.py"
+          ]
+        },
+        {
+          "name": "nlp2koru",
+          "paths": [
+            "packages/nlp2koru/src/nlp2koru/apply.py",
+            "packages/nlp2koru/src/nlp2koru/to_dsl.py",
+            "packages/nlp2koru/tests/test_semcod_parity.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "nlp2koru raises ValueError naming the semcod operation for an exact Semcod registry phrase."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; nlp2koru maps Semcod phrases to control verbs again and bottlenecks leaves the catalog."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q packages/nlp2koru/tests tests/test_semcod_contract.py tests/test_semcod_protocols.py tests/test_koruapi_ask.py"
+        ],
+        "evidence": "Every registry phrase in Polish and English is refused by nlp2koru with its semcod operation; an unaccented check never becomes ENSURE --install."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q packages/nlp2koru/tests tests/test_semcod_contract.py tests/test_semcod_protocols.py tests/test_koruapi_ask.py"
+        ],
+        "evidence": "Planfile, Diagit and Bottlenecks share one identity in all projections and cover a missing command, a refusal and an unknown schema without starting a process."
+      }
+    ]
+  }
+}

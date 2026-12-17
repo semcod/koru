@@ -99,10 +99,11 @@ def apply_prompt(
     single_action: bool = False,
 ) -> ApplyResult:
     """Compatibility multi-line application owned by canonical nlp2koru."""
-    lines = to_dsl_lines(text, use_llm=use_llm, llm_model=llm_model)
-    if single_action:
-        lines = lines[:1]
+    lines: list[str] = []
     try:
+        lines = to_dsl_lines(text, use_llm=use_llm, llm_model=llm_model)
+        if single_action:
+            lines = lines[:1]
         execute = _compat_executor()
         results = [execute(line, default_file=default_file) for line in lines if line.strip()]
         return ApplyResult(
