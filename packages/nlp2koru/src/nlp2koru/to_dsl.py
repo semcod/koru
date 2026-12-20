@@ -65,8 +65,9 @@ def _check_refactor(text: str) -> None:
     if re.fullmatch(r"refaktoryzuj dla [\w-]+ w (?:zed|cursor|windsurf|vscode|vscodium|jetbrains|antigravity)",
                     text.strip(), re.I):
         return
-    if not (_refactor_intent(text) or re.match(
-        r"\s*(?:simplify|uprość|uprosc|extract helper from|wydziel funkcję z)\b.*\.py\b", text, re.I
+    if not (_refactor_intent(text) or re.search(
+        r"\b(?:simplify|uprość|uprosc|uprościć|zmniejsz złożoność|extract helper from|wydziel funkcję z)\b"
+        r"[\s\S]*\.py\b", text, re.I
     )):
         return
     try:
@@ -95,6 +96,16 @@ def _refuse_semcod_request(text: str) -> None:
     try:
         name, args, _ = resolve({"query": text})
     except ValueError:
+        # A request to run a known tool needs its own operation and arguments.
+        # "Run projan" must not acquire the semantics of starting Koru AUTO.
+        from koruapi.semcod_protocol import ROLES
+
+        verb, tool = text.lower().split()
+        tool = tool.rstrip(".?")
+        if verb in {"run", "execute", "uruchom"} and tool in ROLES:
+            raise ValueError(
+                f"Specify a registered Semcod operation. Use 'describe {tool}' for its contract."
+            ) from None
         return
     body = json.dumps(args, separators=(",", ":"))
     raise ValueError(

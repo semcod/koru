@@ -60,7 +60,7 @@
       ],
       "responsibilityChanges": false,
       "interfaceChanges": [
-        "Optional gitev_bundle for local planning through both NLP apply functions."
+        "Optional gitev_bundle and gitev_tests for local planning through both NLP apply functions."
       ],
       "dataChanges": [],
       "ui": {

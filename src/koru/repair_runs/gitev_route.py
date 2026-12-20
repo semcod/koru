@@ -10,8 +10,10 @@ from typing import Any
 
 _FILE = r"(?:[\w][\w-]*/)*[\w][\w-]*\.py"
 _REQUEST = re.compile(
-    rf"(?P<action>refactor|simplify|z?refaktoryzuj|uprość|uprosc|extract helper from|wydziel funkcję z)"
-    r"(?: (?P<symbol>[a-z_]\w*) (?:w|in))?"
+    r"(?:(?:please|proszę) )?"
+    r"(?P<action>refactor|simplify|z?refaktoryzuj|refaktoryzacja|uprość|uprosc|uprościć|"
+    r"zmniejsz złożoność|extract helper from|wydziel funkcję z)"
+    r"(?: (?:the function |funkcję |funkcji |kod funkcji )?(?P<symbol>[a-z_]\w*) (?:w(?: pliku)?|in))?"
     rf" (?P<file>{_FILE})(?: without changing behavior| preserving behavior| bez zmiany zachowania)?[.]?",
     re.IGNORECASE,
 )

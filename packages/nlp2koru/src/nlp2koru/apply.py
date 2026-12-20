@@ -67,14 +67,16 @@ def _compat_executor() -> Callable[..., dict[str, Any]]:
     return candidate if callable(candidate) else _execute_line
 
 
-def _plan_refactor(prompt: str, project: str | None, bundle: Path | None) -> ApplyResult:
+def _plan_refactor(
+    prompt: str, project: str | None, bundle: Path | None, tests: tuple[str, ...]
+) -> ApplyResult:
     if not project or bundle is None:
         return ApplyResult(ok=False, prompt=prompt, data={"tool": "gitev", "stage": "needs_input"},
                            error="GitEv planning requires project and gitev_bundle")
     from koru.repair_runs.gitev_route import plan_refactor
 
     try:
-        receipt = plan_refactor(prompt, Path(project), bundle)
+        receipt = plan_refactor(prompt, Path(project), bundle, tests=tests)
     except (OSError, ValueError, RuntimeError, SyntaxError) as exc:
         return ApplyResult(ok=False, prompt=prompt, error=str(exc))
     return ApplyResult(ok=True, prompt=prompt, data=receipt)
@@ -87,6 +89,7 @@ def apply_nl(
     use_llm: bool = False,
     llm_backend: LLMBackend | None = None,
     gitev_bundle: Path | None = None,
+    gitev_tests: tuple[str, ...] = (),
 ) -> ApplyResult:
     try:
         line = to_dsl(prompt, project=project, use_llm=use_llm, llm_backend=llm_backend)
@@ -102,7 +105,7 @@ def apply_nl(
             results=[payload],
         )
     except RefactorPlanRequired:
-        return _plan_refactor(prompt, project, gitev_bundle)
+        return _plan_refactor(prompt, project, gitev_bundle, gitev_tests)
     except Exception as exc:
         return ApplyResult(ok=False, prompt=prompt, error=str(exc))
 
@@ -115,6 +118,7 @@ def apply_prompt(
     default_file: str | None = None,
     single_action: bool = False,
     gitev_bundle: Path | None = None,
+    gitev_tests: tuple[str, ...] = (),
 ) -> ApplyResult:
     """Compatibility multi-line application owned by canonical nlp2koru."""
     lines: list[str] = []
@@ -132,7 +136,7 @@ def apply_prompt(
             results=results,
         )
     except RefactorPlanRequired:
-        return _plan_refactor(text, default_file, gitev_bundle)
+        return _plan_refactor(text, default_file, gitev_bundle, gitev_tests)
     except Exception as exc:
         return ApplyResult(
             ok=False,

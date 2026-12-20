@@ -33,6 +33,10 @@ def no_dispatch(monkeypatch):
         "refactor a.py; deploy",
         "refactor a.py\nrun",
         "refactor a.py and change API",
+        "Please refactor clamp in calc.py and deploy",
+        "Proszę uprościć clamp w calc.py i zmień działanie",
+        "Nie zmniejsz złożoność clamp w calc.py",
+        "Explain how to simplify clamp in calc.py",
     ],
 )
 def test_unrelated_or_unsafe_request_is_not_setup(prompt):
@@ -57,6 +61,15 @@ def test_missing_context_requests_gitev_inputs(prompt):
     for result in (apply.apply_nl(prompt, use_llm=True), apply.apply_prompt(prompt)):
         assert not result.ok
         assert result.data == {"tool": "gitev", "stage": "needs_input"}
+
+
+@pytest.mark.parametrize("prompt", ["Run projan", "Uruchom projan", "Execute gitev"])
+def test_tool_run_needs_explicit_operation(prompt):
+    for convert in (to_dsl, to_dsl_lines):
+        with pytest.raises(ValueError, match="registered Semcod operation"):
+            convert(prompt, use_llm=True)
+    for result in (apply.apply_nl(prompt), apply.apply_prompt(prompt)):
+        assert not result.ok and not result.data and not result.results
 
 
 def test_both_entry_points_plan_without_applying(tmp_path):
@@ -127,6 +140,36 @@ def test_named_function_never_widens_to_file(tmp_path):
         missing = tmp_path / "no-plan"
         result = apply.apply_nl("Simplify clamp in calc.py", project=str(tmp_path), gitev_bundle=missing)
         assert not result.ok and not missing.exists()
+
+
+@pytest.mark.parametrize("prompt", [
+    "Zrefaktoryzuj funkcję clamp w calc.py",
+    "Proszę uprościć clamp w calc.py",
+    "Refaktoryzacja funkcji clamp w pliku calc.py",
+    "Uprość kod funkcji clamp w calc.py",
+    "Zmniejsz złożoność clamp w calc.py",
+    "Uprość clamp w pliku calc.py",
+    "Refactor the function clamp in calc.py",
+    "Please refactor clamp in calc.py",
+])
+def test_named_paraphrases_preserve_target_and_test_selection(tmp_path, prompt):
+    slm = pytest.importorskip("gitev.slm")
+    (tmp_path / "calc.py").write_text("def clamp(x): return max(0, x)\ndef unrelated(): return 2\n")
+    test = "test_calc.py"
+    (tmp_path / test).write_text(
+        "from calc import clamp\ndef test_clamp(): assert clamp(-1) == 0\n"
+    )
+    for index, (entry, arg) in enumerate(((apply.apply_nl, "project"), (apply.apply_prompt, "default_file"))):
+        bundle = tmp_path / f"plan-{index}"
+        result = entry(prompt, **{arg: str(tmp_path)}, gitev_bundle=bundle, gitev_tests=(test,))
+        assert result.ok, result.error
+        job, = json.loads((bundle / "plan.json").read_bytes())["jobs"]
+        assert job["symbol"] == "clamp"
+        assert job["tests"]["unit"] == [f"{test}::test_clamp"]
+        slm.verified_request(tmp_path, bundle, result.data["pin"], job["urn"])
+        unsafe = tmp_path / f"unsafe-{index}"
+        result = entry(prompt, **{arg: str(tmp_path)}, gitev_bundle=unsafe, gitev_tests=("../outside.py",))
+        assert not result.ok and not unsafe.exists()
 
 
 @pytest.mark.parametrize("target", ["tests/x.py", "pkg/test_utils.py", "pkg/utils_test.py"])

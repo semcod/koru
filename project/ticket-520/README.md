@@ -58,3 +58,18 @@ The controller can call plan_health_ticket(ticket, root, bundle, tests=...)
 after admission or apply_nl("Uprość clamp w calc.py", project=root,
 gitev_bundle=bundle) with a fresh private destination. Retain the returned
 pin for prepare_slice. A planned receipt does not mark the task complete.
+
+## Projan follow-up
+
+The operator continued the integration investigation after observing that eight
+Polish and English single-function paraphrases were rejected or mapped to status.
+Accept those bounded forms and preserve the original mixed-task refusals.
+Both NLP entry points accept an optional `gitev_tests` tuple for the selected
+test files, passed through the existing GitEv plan validator. The controller
+still supplies the project and private bundle directory.
+Exact requests to run known Semcod tools, including Projan, now require a
+registered operation and its arguments instead of starting Koru automation.
+
+Local validation covered 340 tests across NLP, the Semcod contract and GitEv
+slice verification. Both NLP clients accepted all 17 single-function prompts
+and rejected GitEv selection for all 33 unrelated or mixed requests.
