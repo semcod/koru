@@ -7,7 +7,7 @@ import pytest
 from nlp2koru import apply
 from nlp2koru.to_dsl import to_dsl, to_dsl_lines
 
-from koru.repair_runs.gitev_route import plan_health_ticket
+from koru.repair_runs.gitev_route import health_target, plan_health_ticket
 
 
 @pytest.fixture(autouse=True)
@@ -77,8 +77,9 @@ def test_both_entry_points_plan_without_applying(tmp_path):
         slm.verified_request(tmp_path, bundle, result.data["pin"], job["urn"])
 
 
-def test_health_ticket_requires_exact_scope_and_readiness(tmp_path, monkeypatch):
-    ticket = {
+@pytest.fixture
+def health_ticket():
+    return {
         "title": "Refactor pkg/utils.py to resolve code duplication hotspot",
         "description": "Refactor `pkg/utils.py` to address code duplication hotspot while preserving "
         "all public symbols, signatures, and existing unit tests.",
@@ -88,6 +89,11 @@ def test_health_ticket_requires_exact_scope_and_readiness(tmp_path, monkeypatch)
         "execution": {"state": "ready"},
         "executor": {"kind": "llm", "mode": "automatic"},
     }
+
+
+def test_health_ticket_requires_exact_scope_and_readiness(tmp_path, monkeypatch, health_ticket):
+    ticket = health_ticket
+    assert health_target(ticket) == "pkg/utils.py"
     plan = Mock()
     monkeypatch.setattr("koru.repair_runs.gitev_route._plan", plan)
     for changes in (
@@ -98,6 +104,7 @@ def test_health_ticket_requires_exact_scope_and_readiness(tmp_path, monkeypatch)
         {"description": "Also change tax rates"},
         {"executor": {"kind": "human"}},
         {"origin": "feature"},
+        {"name": "Deploy replacement instead"},
     ):
         with pytest.raises(ValueError):
             plan_health_ticket({**ticket, **changes}, tmp_path, tmp_path / "jobs")
@@ -120,3 +127,29 @@ def test_named_function_never_widens_to_file(tmp_path):
         missing = tmp_path / "no-plan"
         result = apply.apply_nl("Simplify clamp in calc.py", project=str(tmp_path), gitev_bundle=missing)
         assert not result.ok and not missing.exists()
+
+
+@pytest.mark.parametrize("target", ["tests/x.py", "pkg/test_utils.py", "pkg/utils_test.py"])
+def test_health_never_refactors_tests(health_ticket, target):
+    with pytest.raises(ValueError, match="implementation"):
+        health_target(json.loads(json.dumps(health_ticket).replace("pkg/utils.py", target)))
+
+
+def test_health_narrowing_and_retry_are_bound_to_plan(tmp_path, health_ticket):
+    slm = pytest.importorskip("gitev.slm")
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg/utils.py").write_text("def helper(x): return x\ndef private_other(): pass\n")
+    pins = set()
+    for retry in (False, True):
+        bundle = tmp_path / str(retry)
+        receipt = plan_health_ticket(health_ticket, tmp_path, bundle, symbol="helper", behavior_retry=retry)
+        (job,) = json.loads((bundle / "plan.json").read_bytes())["jobs"]
+        _, messages = slm.verified_request(tmp_path, bundle, receipt["pin"], job["urn"])
+        assert "private_other" not in repr(messages)
+        assert ("exact boolean types" in repr(messages)) is retry
+        pins.add(receipt["pin"])
+    assert len(pins) == 2
+    for invalid in ("", "missing", "pkg.helper"):
+        with pytest.raises(ValueError):
+            plan_health_ticket(health_ticket, tmp_path, tmp_path / "invalid", symbol=invalid)
+    assert not (tmp_path / "invalid").exists()

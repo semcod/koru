@@ -40,11 +40,18 @@ Initial planned-scope estimate; advisory only, not execution or merge approval.
 Diagnostics: RADAR-ACCEPTANCE-MISSING, RADAR-BUDGET-EXCEEDED.
 <!-- ticket-radar:end -->
 
+## Willman handoff
+
+For the continuation with Willman ticket 665, the controller needs the same
+non-writing health selector in dry runs and a narrower plan for one approved
+function. A behavior retry uses fixed guidance in the pinned prompt. Do not
+copy raw queue lessons into model messages.
+
 ## Local verification
 
 Use the Koru virtual environment with the checkout's src, packages/*/src
 and GitEv's semcod/gitev and semcod/uriops on PYTHONPATH. The NLP, Semcod
-contract and slice reader suites passed 321 tests. Replaying two synthetic
+contract and slice reader suites passed 325 tests. Replaying two synthetic
 Willman tickets produced one verified slice each, stable after SQLite restart.
 
 The controller can call plan_health_ticket(ticket, root, bundle, tests=...)

@@ -68,15 +68,14 @@ def _plan(
     return {**receipt, "tool": "gitev", "stage": "planned", "full_suite_required": True}
 
 
-def plan_health_ticket(
-    ticket: dict[str, Any], root: Path, bundle: Path, *, tests: tuple[str, ...] = ()
-) -> dict[str, Any]:
-    """Accept only the Willman health template after controller admission."""
+def health_target(ticket: dict[str, Any]) -> str:
+    """Validate the Willman template without importing GitEv or touching the project."""
     title = ticket.get("title")
     match = _HEALTH.fullmatch(title) if isinstance(title, str) else None
     execution = ticket.get("execution")
     if (
         not match
+        or ticket.get("name", title) != title
         or ticket.get("origin") != "health"
         or ticket.get("status") != "open"
         or ticket.get("files") != [match["file"]]
@@ -92,4 +91,27 @@ def plan_health_ticket(
     )
     if ticket.get("description") != expected:
         raise ValueError("Health task scope differs from the Willman template")
-    return _plan(root, bundle, match["file"], expected, tests)
+    path = Path(match["file"])
+    if {"test", "tests"} & set(path.parts) or path.name.startswith("test_") or path.name.endswith("_test.py"):
+        raise ValueError("Health tickets must target implementation code")
+    return match["file"]
+
+
+def plan_health_ticket(
+    ticket: dict[str, Any],
+    root: Path,
+    bundle: Path,
+    *,
+    tests: tuple[str, ...] = (),
+    symbol: str | None = None,
+    behavior_retry: bool = False,
+) -> dict[str, Any]:
+    """Plan a validated task. Only the controller may narrow the target or request retry guidance."""
+    target = health_target(ticket)
+    if symbol is not None and (not isinstance(symbol, str) or not symbol.isidentifier()):
+        raise ValueError("Expected one top-level function name")
+    goal = ticket["description"]
+    if behavior_retry:
+        # Keep raw lessons, test values and diagnostic text out of the verified prompt.
+        goal += " Check exact boolean types, boundary values, exceptions and side effects."
+    return _plan(root, bundle, target, goal, tests, symbol=symbol)
