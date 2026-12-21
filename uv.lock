@@ -1699,10 +1699,10 @@ requires-dist = [
     { name = "opentelemetry-instrumentation-httpx", marker = "extra == 'obs'", specifier = ">=0.49b0,<1.0" },
     { name = "opentelemetry-sdk", marker = "extra == 'all'", specifier = ">=1.28,<2.0" },
     { name = "opentelemetry-sdk", marker = "extra == 'obs'", specifier = ">=1.28,<2.0" },
-    { name = "planfile", marker = "extra == 'all'", specifier = ">=0.1.117" },
-    { name = "planfile", marker = "extra == 'desktop'", specifier = ">=0.1.117" },
-    { name = "planfile", marker = "extra == 'dev'", specifier = ">=0.1.117" },
-    { name = "planfile", marker = "extra == 'planfile'", specifier = ">=0.1.117" },
+    { name = "planfile", marker = "extra == 'all'", specifier = ">=0.1.129" },
+    { name = "planfile", marker = "extra == 'desktop'", specifier = ">=0.1.129" },
+    { name = "planfile", marker = "extra == 'dev'", specifier = ">=0.1.129" },
+    { name = "planfile", marker = "extra == 'planfile'", specifier = ">=0.1.129" },
     { name = "playwright", marker = "extra == 'all'", specifier = ">=1.40,<2.0" },
     { name = "playwright", marker = "extra == 'browser'", specifier = ">=1.40,<2.0" },
     { name = "pre-commit", marker = "extra == 'all'", specifier = ">=3.8,<5.0" },
@@ -1782,7 +1782,7 @@ dev = [
     { name = "mcp", specifier = ">=1.0,<2" },
     { name = "mypy", specifier = ">=1.11,<3.0" },
     { name = "pillow", specifier = ">=10.0" },
-    { name = "planfile", specifier = ">=0.1.117" },
+    { name = "planfile", specifier = ">=0.1.129" },
     { name = "pre-commit", specifier = ">=3.8,<5.0" },
     { name = "protobuf", specifier = ">=5.0" },
     { name = "pyright", specifier = ">=1.1.390,<2.0" },
@@ -2799,7 +2799,7 @@ wheels = [
 
 [[package]]
 name = "planfile"
-version = "0.1.123"
+version = "0.1.129"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "filelock" },
@@ -2811,11 +2811,12 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
+    { name = "subactor-procache" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/43/1d/1f02d79d8540ac34f37825bf3d7d3258367ea1f2ac69409318080145e2af/planfile-0.1.123.tar.gz", hash = "sha256:47e5ca5a262f8a2a5a86edbce31b65b27e4e5d2fe44d568754fae3724e85552e", size = 332574, upload-time = "2026-07-23T22:46:12.945Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/37/cc/b0f84f76c1cc2e3bbc8fb120f5025a6eeee4d351520dd325831aac367b8d/planfile-0.1.129.tar.gz", hash = "sha256:e4b849d0c897dcd364dbca4f5c14d0dc0512a0bd1993b0be926cc94af15f202b", size = 858080, upload-time = "2026-12-12T13:47:32.51Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d9/b2/91fa458a86546d4d76c34acbe0b915db3c85e311f3d823f621202203afef/planfile-0.1.123-py3-none-any.whl", hash = "sha256:93785a156da3048924f0283371138eb9254c67717bd6960e7c11b87c629f7607", size = 305956, upload-time = "2026-07-23T22:46:10.876Z" },
+    { url = "https://files.pythonhosted.org/packages/30/e4/41917de9fef61c4ba0b07660dafd2fbb01695783418cfb0d23328b72d05a/planfile-0.1.129-py3-none-any.whl", hash = "sha256:7ae07e797f8a6b1f5746826afe405ae965359e168c7da4cca00181db148bc846", size = 605129, upload-time = "2026-12-12T13:47:30.158Z" },
 ]
 
 [[package]]
@@ -3764,6 +3765,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/ef/52/9ba0f43b686e7f3ddfeaa78ac3af750292662284b3661e91ad5494f21dbc/structlog-25.5.0.tar.gz", hash = "sha256:098522a3bebed9153d4570c6d0288abf80a031dfdb2048d59a49e9dc2190fc98", size = 1460830, upload-time = "2025-10-27T08:28:23.028Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a8/45/a132b9074aa18e799b891b91ad72133c98d8042c70f6240e4c5f9dabee2f/structlog-25.5.0-py3-none-any.whl", hash = "sha256:a8453e9b9e636ec59bd9e79bbd4a72f025981b3ba0f5837aebf48f02f37a7f9f", size = 72510, upload-time = "2025-10-27T08:28:21.535Z" },
+]
+
+[[package]]
+name = "subactor-procache"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9c/0d/ea0b74ca38c3a6c1bccfdbf12acc78d91a07b798cb6759bfa399f175d0ef/subactor_procache-0.1.0.tar.gz", hash = "sha256:7e458633f2337f6c0aeeee849aabdbd8055127d00dc217e3fdd23a9771e008cc", size = 36766, upload-time = "2026-12-03T19:17:11.025Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ee/48/df2cc59261f3348554068fef29ace721389919e1f1efeb57966cbf8ad4e9/subactor_procache-0.1.0-py3-none-any.whl", hash = "sha256:2e0207187e54f49fe166f54006ce357f254e15e6141360342f3fea23f3007d15", size = 21190, upload-time = "2026-12-03T19:17:09.869Z" },
 ]
 
 [[package]]
