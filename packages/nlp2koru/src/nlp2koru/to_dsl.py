@@ -55,6 +55,30 @@ class KoruPlan:
     use_llm: bool = False
 
 
+class RefactorPlanRequired(ValueError):
+    """A local plan requires a controller-supplied output directory."""
+
+
+def _check_refactor(text: str) -> None:
+    # Preserve the existing IDE lane shorthand, but never expand an incidental
+    # refactoring mention into installation and autonomous execution.
+    if re.fullmatch(r"refaktoryzuj dla [\w-]+ w (?:zed|cursor|windsurf|vscode|vscodium|jetbrains|antigravity)",
+                    text.strip(), re.I):
+        return
+    if not (_refactor_intent(text) or re.search(
+        r"\b(?:simplify|uprość|uprosc|uprościć|zmniejsz złożoność|extract helper from|wydziel funkcję z)\b"
+        r"[\s\S]*\.py\b", text, re.I
+    )):
+        return
+    try:
+        from koru.repair_runs.gitev_route import select_file
+    except ImportError as exc:
+        raise ValueError("Koru refactor routing is unavailable") from exc
+    if select_file(text):
+        raise RefactorPlanRequired("Use GitEv planning with an explicit project and bundle directory")
+    raise ValueError("Ambiguous refactoring request. Specify one Python file and preserve behavior.")
+
+
 def _refuse_semcod_request(text: str) -> None:
     """Leave exact Semcod requests to their registry instead of a control verb.
 
@@ -72,6 +96,16 @@ def _refuse_semcod_request(text: str) -> None:
     try:
         name, args, _ = resolve({"query": text})
     except ValueError:
+        # A request to run a known tool needs its own operation and arguments.
+        # "Run projan" must not acquire the semantics of starting Koru AUTO.
+        from koruapi.semcod_protocol import ROLES
+
+        verb, tool = text.lower().split()
+        tool = tool.rstrip(".?")
+        if verb in {"run", "execute", "uruchom"} and tool in ROLES:
+            raise ValueError(
+                f"Specify a registered Semcod operation. Use 'describe {tool}' for its contract."
+            ) from None
         return
     body = json.dumps(args, separators=(",", ":"))
     raise ValueError(
@@ -138,6 +172,7 @@ def to_dsl_lines(
     llm_model: str | None = None,
 ) -> list[str]:
     _refuse_semcod_request(text)
+    _check_refactor(text)
     if use_llm:
         from nlp2koru.llm_backend import llm_plan
 
@@ -174,6 +209,7 @@ def to_dsl(
 ) -> str:
     """Return one canonical DSL line without dispatching it."""
     _refuse_semcod_request(prompt)
+    _check_refactor(prompt)
     context = default_file or project
     if use_llm:
         from nlp2koru.llm_backend import nl_to_dsl_line
