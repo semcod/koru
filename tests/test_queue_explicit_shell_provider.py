@@ -72,7 +72,8 @@ def test_actual_native_queue_refuses_before_claim_and_model(tmp_path, monkeypatc
     store = _native_store(tmp_path, monkeypatch)
     ticket = store.create_ticket(
         "must remain pending", executor={"kind": "llm", "mode": "automatic"},
-        inputs={"prompt": "repair", "provider": provider, "patch_mode": False},
+        inputs={"prompt": "repair", "provider": provider, "patch_mode": False,
+                "expect_files_changed": False},
     )
     before = Planfile(str(tmp_path)).get_ticket(ticket.id).model_dump(mode="json")
     calls = _central(monkeypatch)

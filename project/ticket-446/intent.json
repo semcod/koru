@@ -1,0 +1,104 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-446",
+  "summary": "Admit native OpenCode transport for minis Qwen27B with protected execution profile",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-446/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/queue/opencode_transport.py",
+    "src/koru/queue/runner.py",
+    "src/koru/queue/runners.py",
+    "tests/test_opencode_transport.py",
+    "tests/test_queue_explicit_shell_provider.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "951e2d6ae856a9c2c3b077ef07c6a07db8435eb8",
+    "targetBranch": "main",
+    "outcome": "Native Koru queue OpenCode transport to independently admitted minis qwen3.8:27b, retaining protected workspace checks, explicit execution contracts, attempt0 refusals and resumable session evidence.",
+    "nonGoals": [
+      "Participant-issued policy or approval; edits to controller deployment or secrets",
+      "Willman ticket-182 or Koru ticket-444 takeover",
+      "Cloud model substitution, changes to global model defaults, user IDEs or services",
+      "Dependency manifests, dependency additions, broad backlog automation or carrier-only publication"
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 60,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "User-authorized bounded adapter design. Source writes require an independently issued exact repository admission; model/process transport requires separately verified protected profile. This intent grants neither. Reuse existing queue completion/patch boundaries and reject missing, stale or mismatched profiles before subprocess/model execution.",
+      "components": [
+        {
+          "name": "queue-transport",
+          "paths": [
+            "src/koru/queue/opencode_transport.py",
+            "src/koru/queue/runner.py",
+            "src/koru/queue/runners.py"
+          ]
+        },
+        {
+          "name": "transport-contract-tests",
+          "paths": [
+            "tests/test_opencode_transport.py",
+            "tests/test_queue_explicit_shell_provider.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Consume an independently pinned OpenCode transport profile with explicit host, model and process scope."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the eventual material adapter commit via the protected delivery process; keep absent or invalid profiles refused. No current source delta exists."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_opencode_transport.py tests/test_queue_explicit_shell_provider.py"
+        ],
+        "evidence": "After admission and implementation: positive analytical canary and negative profile/hash/model/host/expiry cases; refused attempts stay zero."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_ticket_command_delivery.py tests/test_ticket_workspace.py"
+        ],
+        "evidence": "After implementation: existing workspace contracts plus owned native source/test/session-recovery canary; direct synthetic results remain separate."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "./project/governance-check.sh --format json",
+          "git diff --check"
+        ],
+        "evidence": "Managed gates, exact-head OneDev receipt and independent Validator review before authorized protected merge."
+      }
+    ]
+  }
+}

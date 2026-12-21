@@ -333,6 +333,13 @@ def _append_shell_evidence(
         stderr=result.stderr,
         tag=tag,
     )
+    raw = getattr(result, "raw", None)
+    if isinstance(raw, dict) and raw.get("transport") == "opencode":
+        metadata = {key: raw.get(key) for key in ("host", "model_digest", "session_id")}
+        metadata["model"] = getattr(result, "model", "")
+        header, _, body = note.partition("\n")
+        prefix = header + "\nKORU-OPENCODE-SESSION " + json.dumps(metadata, sort_keys=True) + "\n"
+        note = prefix + body[:max(0, 12000 - len(prefix))]
     up, evidence_kind = append_shell_evidence_note(
         project,
         ticket_id,
@@ -1191,19 +1198,37 @@ def _run_next_planfile_task_impl(
             return action_result
         assert resolved_action is not None
 
+        if (executor_kind == "llm" and isinstance(resolved_action, dict)
+                and str(resolved_action.get("provider") or "").strip().lower() == "opencode"):
+            inputs = ticket.get("inputs") or {}
+            # Planfile's typed inputs discard unknown fields. Its persisted
+            # labels carry an explicit resume request across SDK reloads.
+            sessions = [label.removeprefix("opencode-session:")
+                        for label in ticket.get("labels", [])
+                        if isinstance(label, str) and label.startswith("opencode-session:")]
+            legacy_session = inputs.get("opencode_session_id")
+            if sessions:
+                resolved_action["session_id"] = (
+                    sessions[0] if len(sessions) == 1
+                    and legacy_session in (None, sessions[0]) else ""
+                )
+            elif legacy_session is not None:
+                resolved_action["session_id"] = legacy_session
+
         if dry_run:
             return _handle_dry_run(ticket_id, executor_kind, resolved_action)
 
         # An explicit shell provider must not be claimed or silently handed to
         # central completion while its independently admitted adapter is absent.
-        if executor_kind == "llm" and (denial := llm_request_transport_denial(resolved_action)):
+        if executor_kind == "llm" and (denial := llm_request_transport_denial(resolved_action, project)):
             return QueueRunResult(
                 status="infrastructure_error", ticket_id=ticket_id,
                 executor_kind=executor_kind, message=denial, exit_code=1,
                 stderr=denial, autopilot_blocked=True,
             )
 
-        if executor_kind == "llm" and llm_runner is run_llm_request:
+        if (executor_kind == "llm" and llm_runner is run_llm_request
+                and str(resolved_action.get("provider") or "").strip().lower() != "opencode"):
             available, preflight_message = preflight_llm_request(project)
             if not available:
                 message = preflight_message or "Central SubLLM route preflight failed"
