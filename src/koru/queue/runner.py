@@ -75,6 +75,88 @@ def _resolve_executor_kind(ticket: dict, interactive: bool, dry_run: bool) -> st
     return str(raw_kind or "human")
 
 
+def _apply_opencode_resume_session(ticket: dict[str, Any], action: dict[str, Any]) -> None:
+    """Attach a validated opencode-session label to an OpenCode request dict."""
+    inputs = ticket.get("inputs") or {}
+    sessions = [
+        label.removeprefix("opencode-session:")
+        for label in ticket.get("labels", [])
+        if isinstance(label, str) and label.startswith("opencode-session:")
+    ]
+    legacy_session = inputs.get("opencode_session_id")
+    if sessions:
+        action["session_id"] = (
+            sessions[0]
+            if len(sessions) == 1 and legacy_session in (None, sessions[0])
+            else ""
+        )
+    elif legacy_session is not None:
+        action["session_id"] = legacy_session
+
+
+def _handle_gitev_queue_ticket(
+    ticket: dict[str, Any],
+    ticket_id: str,
+    project: Path,
+    dry_run: bool,
+) -> QueueRunResult:
+    """Admit only typed snapshot-bound GitEv health refactoring tickets."""
+    from koru.repair_runs.gitev_route import (
+        admit_gitev_queue_ticket,
+        plan_admitted_health_ticket,
+    )
+
+    admitted, reason, contract = admit_gitev_queue_ticket(ticket, project)
+    if not admitted or contract is None:
+        msg = (
+            f"[gitev_provider_not_admitted] [{reason}] Ticket '{ticket_id}' refused "
+            "for GitEv planning without claim or central SubLLM fallback."
+        )
+        return QueueRunResult(
+            status="infrastructure_error",
+            ticket_id=ticket_id,
+            executor_kind="llm",
+            message=msg,
+            exit_code=1,
+            stderr=msg,
+            autopilot_blocked=True,
+        )
+    if dry_run:
+        return QueueRunResult(
+            status="dry_run",
+            ticket_id=ticket_id,
+            executor_kind="gitev",
+            message=f"gitev plan {contract['target_file']}",
+        )
+    bundle = (
+        project
+        / ".planfile"
+        / ".koru"
+        / "gitev-plans"
+        / f"{ticket_id}-{contract['snapshot_sha256'][:12]}"
+    )
+    try:
+        receipt = plan_admitted_health_ticket(ticket, project, bundle)
+    except (ValueError, RuntimeError, OSError) as exc:
+        return QueueRunResult(
+            status="infrastructure_error",
+            ticket_id=ticket_id,
+            executor_kind="gitev",
+            message=str(exc),
+            exit_code=1,
+            stderr=str(exc),
+            autopilot_blocked=True,
+        )
+    return QueueRunResult(
+        status="gitev_planned",
+        ticket_id=ticket_id,
+        executor_kind="gitev",
+        message=f"GitEv plan created for {contract['target_file']}",
+        exit_code=0,
+        stdout=json.dumps(receipt, sort_keys=True),
+    )
+
+
 def _handle_human_ticket(
     ticket: dict,
     ticket_id: str,
@@ -1170,6 +1252,28 @@ def _run_next_planfile_task_impl(
                 prompt_runner,
             )
 
+        if executor_kind == "llm":
+            raw_provider = str((ticket.get("inputs") or {}).get("provider") or "").strip().lower()
+            if raw_provider == "gitev":
+                return _handle_gitev_queue_ticket(ticket, ticket_id, project, dry_run)
+            if not dry_run:
+                llm_req = ticket_llm_request(ticket)
+                if not isinstance(llm_req, dict) and raw_provider:
+                    llm_req = {"provider": raw_provider, "prompt": ""}
+                if isinstance(llm_req, dict):
+                    if raw_provider == "opencode":
+                        _apply_opencode_resume_session(ticket, llm_req)
+                    if denial := llm_request_transport_denial(llm_req, project):
+                        return QueueRunResult(
+                            status="infrastructure_error",
+                            ticket_id=ticket_id,
+                            executor_kind=executor_kind,
+                            message=denial,
+                            exit_code=1,
+                            stderr=denial,
+                            autopilot_blocked=True,
+                        )
+
         if executor_kind == "llm" and (
             gap := _duplication_scope_gap(ticket) or _llm_completion_scope_gap(ticket)
         ):
@@ -1200,32 +1304,10 @@ def _run_next_planfile_task_impl(
 
         if (executor_kind == "llm" and isinstance(resolved_action, dict)
                 and str(resolved_action.get("provider") or "").strip().lower() == "opencode"):
-            inputs = ticket.get("inputs") or {}
-            # Planfile's typed inputs discard unknown fields. Its persisted
-            # labels carry an explicit resume request across SDK reloads.
-            sessions = [label.removeprefix("opencode-session:")
-                        for label in ticket.get("labels", [])
-                        if isinstance(label, str) and label.startswith("opencode-session:")]
-            legacy_session = inputs.get("opencode_session_id")
-            if sessions:
-                resolved_action["session_id"] = (
-                    sessions[0] if len(sessions) == 1
-                    and legacy_session in (None, sessions[0]) else ""
-                )
-            elif legacy_session is not None:
-                resolved_action["session_id"] = legacy_session
+            _apply_opencode_resume_session(ticket, resolved_action)
 
         if dry_run:
             return _handle_dry_run(ticket_id, executor_kind, resolved_action)
-
-        # An explicit shell provider must not be claimed or silently handed to
-        # central completion while its independently admitted adapter is absent.
-        if executor_kind == "llm" and (denial := llm_request_transport_denial(resolved_action, project)):
-            return QueueRunResult(
-                status="infrastructure_error", ticket_id=ticket_id,
-                executor_kind=executor_kind, message=denial, exit_code=1,
-                stderr=denial, autopilot_blocked=True,
-            )
 
         if (executor_kind == "llm" and llm_runner is run_llm_request
                 and str(resolved_action.get("provider") or "").strip().lower() != "opencode"):

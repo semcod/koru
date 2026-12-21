@@ -67,7 +67,7 @@ def test_direct_runner_refuses_shell_without_model_or_fallback(tmp_path, monkeyp
     assert calls == []
 
 
-@pytest.mark.parametrize("provider", ["opencode", "shell"])
+@pytest.mark.parametrize("provider", ["opencode", "shell", "gitev"])
 def test_actual_native_queue_refuses_before_claim_and_model(tmp_path, monkeypatch, provider):
     store = _native_store(tmp_path, monkeypatch)
     ticket = store.create_ticket(
@@ -84,7 +84,8 @@ def test_actual_native_queue_refuses_before_claim_and_model(tmp_path, monkeypatc
     outcome = run_next_planfile_task(project=tmp_path, target_ticket_id=ticket.id)
     assert outcome.status == "infrastructure_error"
     assert outcome.exit_code == 1
-    assert "shell_provider_not_admitted" in outcome.message
+    expected = "gitev_provider_not_admitted" if provider == "gitev" else "shell_provider_not_admitted"
+    assert expected in outcome.message
     assert calls == []
     assert Planfile(str(tmp_path)).get_ticket(ticket.id).model_dump(mode="json") == before
 
@@ -105,3 +106,36 @@ def test_central_transport_remains_for_non_shell_tickets(tmp_path, monkeypatch, 
     assert result.model == "test/central"
     assert len(calls) == 1
     assert calls[0][:3] == ("koru-agent", "queue-executor", [{"role": "user", "content": "legacy ticket"}])
+
+
+@pytest.mark.parametrize("provider", ["opencode", "shell", "gitev"])
+def test_unadmitted_provider_precedence_over_incomplete_contract(tmp_path, monkeypatch, provider):
+    """Unadmitted or dedicated providers refuse before completion-contract blocking."""
+    store = _native_store(tmp_path, monkeypatch)
+    ticket = store.create_ticket(
+        "incomplete explicit provider ticket",
+        executor={"kind": "llm", "mode": "automatic"},
+        inputs={"prompt": "repair", "provider": provider},
+    )
+    before = Planfile(str(tmp_path)).get_ticket(ticket.id).model_dump(mode="json")
+    calls = _central(monkeypatch)
+    monkeypatch.setattr(
+        "koru.queue.runner.preflight_llm_request",
+        lambda *args, **kwargs: pytest.fail("Incompatible request must precede central preflight"),
+    )
+    outcome = run_next_planfile_task(project=tmp_path, target_ticket_id=ticket.id)
+    expected_diag = "gitev_provider_not_admitted" if provider == "gitev" else "shell_provider_not_admitted"
+    assert outcome.status == "infrastructure_error"
+    assert outcome.exit_code == 1
+    assert expected_diag in outcome.message
+    assert calls == []
+    assert Planfile(str(tmp_path)).get_ticket(ticket.id).model_dump(mode="json") == before
+
+
+def test_direct_runner_refuses_dedicated_gitev_provider(tmp_path, monkeypatch):
+    calls = _central(monkeypatch)
+    result = runners.run_llm_request({"prompt": "refactor calc.py", "provider": "gitev"}, tmp_path)
+    assert result.returncode == 1
+    assert "gitev_provider_not_admitted" in result.stderr
+    assert result.raw["diagnostic_code"] == "gitev_provider_not_admitted"
+    assert calls == []
