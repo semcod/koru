@@ -97,6 +97,7 @@
           ".governance/standard-adoption.json",
           ".governance/standard-pack-evidence/**",
           ".coverage_data/**",
+          ".tillm/logs/**",
           ".tmp/code2llm-plugins/**",
           "SUMD.md",
           "SUMR.md",
