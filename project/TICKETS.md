@@ -514,4 +514,7 @@ project analysis or human-owned ticket inputs.
 | **ticket-523** | [`README.md`](./ticket-523/README.md) | - | - | - | - | - |
 | **ticket-524** | [`README.md`](./ticket-524/README.md) | - | - | - | - | - |
 | **ticket-525** | [`README.md`](./ticket-525/README.md) | - | - | - | - | - |
+| **ticket-527** | [`README.md`](./ticket-527/README.md) | - | - | - | - | - |
+| **ticket-528** | [`README.md`](./ticket-528/README.md) | - | - | - | - | - |
+| **ticket-530** | [`README.md`](./ticket-530/README.md) | - | - | - | - | - |
 <!-- AUTO:TICKET_INDEX:END -->

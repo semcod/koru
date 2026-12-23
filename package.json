@@ -15,6 +15,7 @@
     "prepare": "./scripts/install-agent-hosts.sh",
     "sync-shared": "python3 scripts/sync-plugin-shared.py",
     "compile:all": "npm run sync-shared && npm run compile --workspaces --if-present",
+    "verify": "python3 -m pytest -q tests/test_koru_queue_argv.py tests/test_mcp_server.py tests/test_planfile_queue.py tests/test_queue_cli_helpers.py $(git diff --name-only --diff-filter=ACMR $(git merge-base origin/main HEAD) -- 'tests/test_*.py')",
     "test": "npm run test:all",
     "test:all": "npm run sync-shared && npm run test --workspaces --if-present",
     "package:all": "npm run sync-shared && npm run package --workspaces --if-present"
