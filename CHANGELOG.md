@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and container commands used by the todo2code verification gate.
 
 ### Fixed
+- Git no longer tracks ``.tillm/logs/latest.json``, which every ``tillm`` run rewrote,
+  so running ``tillm`` leaves the checkout clean (ticket-524)
 - The dev environment now installs Starlette's preferred `httpx2` test-client
   transport, and legacy injector bridge tests explicitly assert their expected
   deprecation warnings instead of leaking five warnings into every full run.
