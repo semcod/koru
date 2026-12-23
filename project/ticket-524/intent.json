@@ -1,0 +1,82 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-524",
+  "summary": "Stop tracking the tillm last-run log",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-524/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    ".tillm/logs/latest.json",
+    "CHANGELOG.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "80df562d5fe36d6742b60d4318b474e3a0cdeb5b",
+    "targetBranch": "main",
+    "outcome": "Git no longer tracks .tillm/logs/latest.json, so running tillm leaves the primary checkout clean.",
+    "nonGoals": [
+      "Removing the dated .tillm/logs/drive-*.jsonl files",
+      "Changing tillm or where it writes its logs"
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 5,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Remove the generated file from the index; the existing .tillm/ rule in .gitignore then applies to it. A changelog entry records the change.",
+      "components": [
+        {
+          "name": "generated-logs",
+          "paths": [
+            ".tillm/logs/latest.json",
+            "CHANGELOG.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket-524 commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "git ls-files --error-unmatch .tillm/logs/latest.json",
+          "git check-ignore .tillm/logs/latest.json"
+        ],
+        "evidence": "The first command fails and the second prints the path; a rewritten file no longer appears in git status."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "bash project/governance-check.sh --base origin/main"
+        ],
+        "evidence": "Governance check passes with 0 errors."
+      }
+    ]
+  }
+}
