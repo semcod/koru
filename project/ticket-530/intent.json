@@ -1,0 +1,79 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-530",
+  "summary": "Declare the repository test gate as npm verify",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-530/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "package.json"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "3642d359053baadb9f673de7d3531a380f6b23de",
+    "targetBranch": "main",
+    "outcome": "Tools that look for the repository test gate run the Python tests instead of the plugin workspace tests",
+    "nonGoals": [
+      "No change to plugin tests or to npm test.",
+      "No change to the protected verification profile."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Declare npm run verify in the root package: the protected Python tests plus the tests changed on the branch.",
+      "components": [
+        {
+          "name": "root-package",
+          "paths": [
+            "package.json"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "npm run verify"
+        ],
+        "evidence": "The command runs the four protected test files."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "npm run verify"
+        ],
+        "evidence": "A test file changed on the branch is added to the run."
+      }
+    ]
+  }
+}
