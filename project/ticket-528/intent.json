@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-528",
+  "summary": "Add errors/README.md consumer error catalog for koru",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-528/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "errors/README.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "52b7c84ad0ae9585256a33c58d57d0d77a0f045b",
+    "targetBranch": "main",
+    "outcome": "Add errors/README.md consumer error catalog referencing src/koru/data/wellmanifest-logs-contract-v0.3.json to resolve GOV-LOGS-MISSING for semcod/koru.",
+    "nonGoals": [
+      "Modifying runtime Python modules under src/koru/.",
+      "Changing standard-pack evidence digests."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Create errors/README.md under governance workstream ownership documenting the bundled wellmanifest/logs contract and registration rule.",
+      "components": [
+        {
+          "name": "logs-error-catalog",
+          "paths": [
+            "errors/README.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket-528 commit to remove errors/README.md."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 .governance/standard_pack_check.py --root . --format json",
+          "python3 .governance/standard_pack_projection_check.py --root . --format json",
+          "./project/governance-check.sh --base origin/main",
+          "pytest -q tests/test_wellmanifest_governance.py"
+        ],
+        "evidence": "errors/README.md exists, standard pack checks return ok=true, governance-check passes with 0 errors, and wellmanifest governance tests pass."
+      }
+    ]
+  }
+}
