@@ -30,7 +30,7 @@
       "No change to the protected verification profile."
     ],
     "complexity": "XS",
-    "estimatedMinutes": 15,
+    "estimatedMinutes": 10,
     "budgets": {
       "maxImplementationFiles": 1,
       "maxAffectedComponents": 1,
