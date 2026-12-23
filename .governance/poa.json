@@ -1,0 +1,53 @@
+{
+  "schema": "poa.process/v1",
+  "process_ref": "poa://semcod.koru/process/ticket-scan-orchestrate-verify/v1",
+  "title": "Orchestrate koru ticket backlog, code scan, patch verification, and governance conformance",
+  "owner": "service:koru",
+  "input_schema_ref": "schema://semcod.koru/autopilot/run-request/v1",
+  "output_schema_ref": "schema://semcod.koru/autopilot/run-receipt/v1",
+  "policy_refs": [
+    "policy://semcod.koru/governance/conformance/v1"
+  ],
+  "steps": [
+    {
+      "id": "preflight_backlog_scan",
+      "capability_ref": "capability://semcod.koru/backlog/scan/v1",
+      "kind": "command",
+      "effects": [
+        "local_write"
+      ],
+      "depends_on": [],
+      "requires_approval": false,
+      "timeout_seconds": 300,
+      "max_attempts": 1,
+      "idempotency": "required",
+      "verification": [
+        {
+          "capability_ref": "capability://semcod.koru/backlog/scan/v1",
+          "expectation_schema_ref": "schema://semcod.koru/backlog/scan-ok/v1"
+        }
+      ]
+    },
+    {
+      "id": "verify_patch_and_governance",
+      "capability_ref": "capability://semcod.koru/governance/verify/v1",
+      "kind": "query",
+      "effects": [
+        "read_data"
+      ],
+      "depends_on": [
+        "preflight_backlog_scan"
+      ],
+      "requires_approval": false,
+      "timeout_seconds": 180,
+      "max_attempts": 2,
+      "idempotency": "read_only",
+      "verification": [
+        {
+          "capability_ref": "capability://semcod.koru/governance/verify/v1",
+          "expectation_schema_ref": "schema://semcod.koru/autopilot/run-receipt/v1"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-527",
+  "summary": "Add canonical poa.process/v1 .governance/poa.json and errors/** ownership for koru",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-527/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    ".governance/manifest.json",
+    ".governance/poa.json"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "7e3b66cd2867eafe26a2750186057d87115d63ab",
+    "targetBranch": "main",
+    "outcome": "Add canonical poa.process/v1 .governance/poa.json and errors/** governance ownership for semcod/koru.",
+    "nonGoals": [
+      "Modifying runtime orchestration code under src/koru/.",
+      "Altering managed standard-adoption evidence digests."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add canonical poa.process/v1 contract at .governance/poa.json and append errors/** to coordination.workstreams.governance.ownedPaths in .governance/manifest.json.",
+      "components": [
+        {
+          "name": "governance-contracts",
+          "paths": [
+            ".governance/poa.json",
+            ".governance/manifest.json"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket-527 commit to remove .governance/poa.json and restore .governance/manifest.json."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 .governance/standard_pack_check.py --root . --format json",
+          "python3 .governance/standard_pack_projection_check.py --root . --format json",
+          "./project/governance-check.sh --base origin/main",
+          "pytest -q tests/test_wellmanifest_governance.py"
+        ],
+        "evidence": "Standard pack checks return ok=true, governance-check passes with 0 errors, and wellmanifest governance tests pass."
+      }
+    ]
+  }
+}
