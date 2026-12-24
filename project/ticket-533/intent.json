@@ -1,0 +1,102 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-533",
+  "summary": "Require controller admission for governed queue patches",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-533/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/queue/workspace.py",
+    "tests/test_diff_repair_and_refactor.py",
+    "tests/test_planfile_queue.py",
+    "tests/test_queue_commit_hooks.py",
+    "tests/test_queue_governed_patch_admission.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f1866c9370507186901f6726ff9673a41d0ce98b",
+    "architecture": {
+      "components": [
+        {
+          "name": "queue-workspace-admission",
+          "paths": [
+            "src/koru/queue/workspace.py",
+            "tests/test_queue_governed_patch_admission.py",
+            "tests/test_queue_commit_hooks.py",
+            "tests/test_diff_repair_and_refactor.py",
+            "tests/test_planfile_queue.py"
+          ]
+        }
+      ],
+      "dataChanges": [],
+      "decision": "Consolidate governed worktree admission in src/koru/queue/workspace.py into a single fail-closed boundary that queries the canonical writer/lease controller with exact repository, ticket, worktree, owner/session, scope, and CAS/fencing revision bindings, and remove all environment-variable and local-file admission fallbacks while keeping commit_worktree free of --no-verify.",
+      "interfaceChanges": [],
+      "responsibilityChanges": false,
+      "rollback": "Revert the ticket branch commit to restore prior workspace admission and test behavior without data migration.",
+      "status": "accepted",
+      "ui": {
+        "evidence": [],
+        "impact": "none",
+        "states": []
+      }
+    },
+    "budgets": {
+      "maxAffectedComponents": 1,
+      "maxImplementationFiles": 5,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "complexity": "S",
+    "estimatedMinutes": 60,
+    "nonGoals": [
+      "Do not modify external controller APIs or add a new file-based lease authority.",
+      "Do not alter staging/verification ownership (#722) or weaken governance/pytest checks.",
+      "Do not delete peer worktrees, allocate tickets during planning, or force-push."
+    ],
+    "outcome": "Queue patch admission in src/koru/queue/workspace.py fails closed unless backed by authenticated canonical writer-controller evidence, and commit_worktree always enforces normal repository Git hooks.",
+    "runtimeDependencies": [],
+    "targetBranch": "main",
+    "validation": [
+      {
+        "commands": [
+          "pytest tests/test_queue_governed_patch_admission.py tests/test_diff_repair_and_refactor.py"
+        ],
+        "criterion": "AC-1",
+        "evidence": "Admission tests pass verifying canonical controller binding and removal of KORU_GOVERNED_WORKTREE_OK, directory-name, and local lease-file fallbacks."
+      },
+      {
+        "commands": [
+          "pytest tests/test_queue_governed_patch_admission.py -k \"governed or admission\""
+        ],
+        "criterion": "AC-2",
+        "evidence": "Tests confirm forged env vars, stale/foreign lease files, unrelated intents, and unavailable controllers fail closed with structured errors while genuine admitted tickets succeed."
+      },
+      {
+        "commands": [
+          "pytest tests/test_queue_commit_hooks.py tests/test_planfile_queue.py"
+        ],
+        "criterion": "AC-3",
+        "evidence": "Real temporary Git repository tests confirm commit_worktree runs pre-commit hooks and blocks commit and promotion when a hook fails."
+      },
+      {
+        "commands": [
+          "pytest tests/test_queue_governed_patch_admission.py tests/test_queue_commit_hooks.py tests/test_diff_repair_and_refactor.py tests/test_planfile_queue.py && ./project/governance-check.sh"
+        ],
+        "criterion": "AC-4",
+        "evidence": "All targeted queue test suites and canonical governance checks pass with zero skipped or relaxed assertions."
+      }
+    ]
+  }
+}

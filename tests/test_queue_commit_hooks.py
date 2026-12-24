@@ -42,10 +42,8 @@ def install_hook(root: Path, exit_code: int) -> Path:
     return marker
 
 
-@pytest.mark.parametrize("governed", [False, True])
 @pytest.mark.parametrize("branch", ["ticket/475-run-check", "koru/check", "feature-run-check", "feature/check"])
-def test_rejected_hook_preserves_head_and_patch(repository: Path, monkeypatch, governed: bool, branch: str) -> None:
-    monkeypatch.setenv("KORU_GOVERNED_WORKTREE_OK", "1" if governed else "0")
+def test_rejected_hook_preserves_head_and_patch(repository: Path, branch: str) -> None:
     marker = install_hook(repository, 42)
     before = git(repository, "rev-parse", "HEAD")
 
@@ -61,9 +59,7 @@ def test_rejected_hook_preserves_head_and_patch(repository: Path, monkeypatch, g
     assert (repository / "untracked.txt").read_text() == "untracked evidence\n"
 
 
-@pytest.mark.parametrize("governed", [False, True])
-def test_accepted_hook_commits_only_declared_paths(repository: Path, monkeypatch, governed: bool) -> None:
-    monkeypatch.setenv("KORU_GOVERNED_WORKTREE_OK", "1" if governed else "0")
+def test_accepted_hook_commits_only_declared_paths(repository: Path) -> None:
     marker = install_hook(repository, 0)
     before = git(repository, "rev-parse", "HEAD")
 
