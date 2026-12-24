@@ -1,0 +1,82 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-534",
+  "summary": "Validate UriBench authority envelope and forbid record schema override",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-534/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/queue/routing/uribench_client.py",
+    "tests/test_uribench_routing.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f1866c9370507186901f6726ff9673a41d0ce98b",
+    "targetBranch": "main",
+    "outcome": "UriBench client validates recommendation authority envelopes before routing, rejects execution-record schema/authority overrides before outbound dispatch, and drops the hardcoded local fallback path.",
+    "nonGoals": [
+      "Replacing the UriBench server or changing ranking semantics",
+      "Running live LLM/harness benchmark arms without explicit credentials/runtime",
+      "Changing validator or PR publication authority boundaries"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Enforce strict envelope validation and canonical execution-record construction directly inside koru.queue.routing.uribench_client, matching wellmanifest/uribench policy and server responses; fail closed on invalid envelopes from reachable servers while keeping transport errors non-fatal only when an explicit URIBENCH_ROOT is configured.",
+      "components": [
+        {
+          "name": "koru-uribench-client",
+          "paths": [
+            "src/koru/queue/routing/uribench_client.py",
+            "tests/test_uribench_routing.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the single commit restoring previous uribench_client.py and tests/test_uribench_routing.py."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_uribench_routing.py tests/test_benchmark_router.py"
+        ],
+        "evidence": "All positive and negative authority/schema/override/root tests pass."
+      },
+      {
+        "criterion": "AC-04",
+        "commands": [
+          "./project/governance-check.sh --actor agent"
+        ],
+        "evidence": "Managed governance gate passes."
+      }
+    ]
+  }
+}
