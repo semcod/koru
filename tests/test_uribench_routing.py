@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -13,7 +14,41 @@ import pytest
 from koru.queue.benchmark_router import resolve_task_route
 from koru.queue.routing.contracts import Candidate, ProbeResult, Task, TaskClass, ToolClass
 from koru.queue.routing.ranking import rank_candidates
-from koru.queue.routing.uribench_client import record_execution_to_uribench, validate_loopback_url
+from koru.queue.routing.uribench_client import (
+    EXECUTION_RECORD_AUTHORITY,
+    EXECUTION_RECORD_SCHEMA,
+    RECOMMEND_AUTHORITY,
+    RECOMMEND_RESPONSE_SCHEMA,
+    consult_uribench,
+    record_execution_to_uribench,
+    validate_loopback_url,
+)
+
+
+def _serve_mock(
+    handler_fn: Callable[[str, dict[str, Any]], dict[str, Any]],
+) -> tuple[HTTPServer, str, list[tuple[str, dict[str, Any]]]]:
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    class _MockUriBench(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def do_POST(self) -> None:  # noqa: N802
+            length = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            calls.append((self.path, body))
+            raw = json.dumps(handler_fn(self.path, body)).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    srv = HTTPServer(("127.0.0.1", 0), _MockUriBench)
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, url, calls
 
 
 def test_rank_candidates_quality_first_beats_cheaper_faster_lower_quality() -> None:
@@ -76,45 +111,31 @@ def test_rank_candidates_cost_tiebreaks_equal_quality() -> None:
 
 
 def test_resolve_task_route_enriches_decision_and_handles_fail_closed_halt(tmp_path: Path) -> None:
-    calls: list[tuple[str, dict[str, Any]]] = []
+    def _handle(path: str, body: dict[str, Any]) -> dict[str, Any]:
+        if path == "/v1/recommend":
+            cmd = str(body.get("test_cmd") or "")
+            if "missing_tool_env" in cmd:
+                return {
+                    "schema": RECOMMEND_RESPONSE_SCHEMA,
+                    "authority": RECOMMEND_AUTHORITY,
+                    "grants_execution_authority": False,
+                    "anomaly": {"anomaly_class": "environment_or_tool_unevaluable", "fail_closed_halt": True},
+                    "recommendation": {"recommended_paradigm": None, "escalation_chain": [], "evidence_uris": []},
+                }
+            return {
+                "schema": RECOMMEND_RESPONSE_SCHEMA,
+                "authority": RECOMMEND_AUTHORITY,
+                "grants_execution_authority": False,
+                "anomaly": {"anomaly_class": "complexity_hotspot", "fail_closed_halt": False},
+                "recommendation": {
+                    "recommended_paradigm": "pain_5why_rootcause",
+                    "escalation_chain": ["pain_5why_rootcause", "twinstudio_antifixation"],
+                    "evidence_uris": ["uribench://runs/r1/tickets/T1/arms/pain_5why_rootcause/query/evidence"],
+                },
+            }
+        return {"recorded": True, "run_id": body.get("run_id") or "exec-1"}
 
-    class _MockUriBench(BaseHTTPRequestHandler):
-        def log_message(self, format: str, *args: Any) -> None:
-            return
-
-        def do_POST(self) -> None:  # noqa: N802
-            length = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(length).decode("utf-8"))
-            calls.append((self.path, body))
-            if self.path == "/v1/recommend":
-                cmd = str(body.get("test_cmd") or "")
-                if "missing_tool_env" in cmd:
-                    resp = {
-                        "anomaly": {"anomaly_class": "environment_or_tool_unevaluable", "fail_closed_halt": True},
-                        "recommendation": {"recommended_paradigm": None, "escalation_chain": [], "evidence_uris": []},
-                    }
-                else:
-                    resp = {
-                        "anomaly": {"anomaly_class": "complexity_hotspot", "fail_closed_halt": False},
-                        "recommendation": {
-                            "recommended_paradigm": "pain_5why_rootcause",
-                            "escalation_chain": ["pain_5why_rootcause", "twinstudio_antifixation"],
-                            "evidence_uris": ["uribench://runs/r1/tickets/T1/arms/pain_5why_rootcause/query/evidence"],
-                        },
-                    }
-            else:
-                resp = {"recorded": True, "run_id": body.get("run_id") or "exec-1"}
-            raw = json.dumps(resp).encode("utf-8")
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
-
-    srv = HTTPServer(("127.0.0.1", 0), _MockUriBench)
-    url = f"http://127.0.0.1:{srv.server_address[1]}"
-    thread = threading.Thread(target=srv.serve_forever, daemon=True)
-    thread.start()
+    srv, url, calls = _serve_mock(_handle)
     try:
         dec = resolve_task_route(
             {"id": "PLF-1", "title": "Refactor CC", "inputs": {"task_kind": "coding"}},
@@ -143,7 +164,85 @@ def test_resolve_task_route_enriches_decision_and_handles_fail_closed_halt(tmp_p
             uribench_url=url,
         )
         assert rec is not None and rec["recorded"] is True
-        assert any(path == "/v1/executions" for path, _ in calls)
+        exec_bodies = [body for path, body in calls if path == "/v1/executions"]
+        assert len(exec_bodies) == 1
+        assert exec_bodies[0]["schema"] == EXECUTION_RECORD_SCHEMA
+        assert exec_bodies[0]["authority"] == EXECUTION_RECORD_AUTHORITY
+        assert exec_bodies[0]["grants_execution_authority"] is False
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+@pytest.mark.parametrize(
+    "bad_resp",
+    [
+        {
+            "anomaly": {"anomaly_class": "complexity_hotspot", "fail_closed_halt": False},
+            "recommendation": {"recommended_paradigm": "pain_5why_rootcause"},
+        },
+        {
+            "schema": RECOMMEND_RESPONSE_SCHEMA,
+            "authority": "execution_grant",
+            "grants_execution_authority": False,
+            "anomaly": {"anomaly_class": "complexity_hotspot", "fail_closed_halt": False},
+            "recommendation": {"recommended_paradigm": "pain_5why_rootcause"},
+        },
+        {
+            "schema": RECOMMEND_RESPONSE_SCHEMA,
+            "authority": RECOMMEND_AUTHORITY,
+            "grants_execution_authority": True,
+            "anomaly": {"anomaly_class": "complexity_hotspot", "fail_closed_halt": False},
+            "recommendation": {"recommended_paradigm": "pain_5why_rootcause"},
+        },
+        {
+            "schema": "evil.override/v1",
+            "authority": RECOMMEND_AUTHORITY,
+            "grants_execution_authority": False,
+            "anomaly": {"anomaly_class": "complexity_hotspot", "fail_closed_halt": False},
+            "recommendation": {"recommended_paradigm": "pain_5why_rootcause"},
+        },
+    ],
+)
+def test_consult_uribench_rejects_invalid_authority_envelope(bad_resp: dict[str, Any], tmp_path: Path) -> None:
+    srv, url, _ = _serve_mock(lambda _path, _body: bad_resp)
+    try:
+        with pytest.raises(ValueError, match="URIBENCH_INVALID_ENVELOPE"):
+            resolve_task_route(
+                {"id": "PLF-BAD", "title": "Refactor CC", "inputs": {"task_kind": "coding"}},
+                project_root=tmp_path,
+                use_uribench=True,
+                uribench_url=url,
+            )
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_consult_uribench_does_not_use_hardcoded_local_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("URIBENCH_ROOT", raising=False)
+    res = consult_uribench(
+        Task(TaskClass.COMPLEX, "coding", "refactor"),
+        uribench_url="",
+    )
+    assert res is None
+
+
+@pytest.mark.parametrize(
+    "bad_record",
+    [
+        {"schema": "evil.schema/v9", "ticket_id": "PLF-1", "paradigm": "p", "verdict": "fixed"},
+        {"authority": "execution_grant", "ticket_id": "PLF-1", "paradigm": "p", "verdict": "fixed"},
+        {"grants_execution_authority": True, "ticket_id": "PLF-1", "paradigm": "p", "verdict": "fixed"},
+        {"paradigm": "p", "verdict": "fixed"},
+    ],
+)
+def test_record_execution_rejects_schema_and_authority_override(bad_record: dict[str, Any]) -> None:
+    srv, url, calls = _serve_mock(lambda _path, _body: {"recorded": True})
+    try:
+        with pytest.raises(ValueError, match="URIBENCH_INVALID_RECORD"):
+            record_execution_to_uribench(bad_record, uribench_url=url)
+        assert calls == []
     finally:
         srv.shutdown()
         srv.server_close()
