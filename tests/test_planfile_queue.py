@@ -3954,7 +3954,7 @@ def test_unmanaged_workspace_and_scan_artifacts(tmp_path: Path):
     assert locs["do_work"] == ["pkg/sub/worker.py"]
 
 
-def test_determine_run_branch_and_governed_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_determine_run_branch_and_governed_commit(tmp_path: Path) -> None:
     from koru.queue.transaction.promotion import determine_run_branch
     from koru.queue.transaction.result import PatchPlan
     from koru.queue.workspace import _git, commit_worktree
@@ -3995,7 +3995,7 @@ def test_determine_run_branch_and_governed_commit(tmp_path: Path, monkeypatch: p
     )
     assert determine_run_branch(plan_ungoverned) == "koru/run-run-99999"
 
-    # Test commit_worktree with governed branch under KORU_GOVERNED_WORKTREE_OK
+    # commit_worktree always runs normal hooks, including on governed branches
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-b", "main")
@@ -4006,7 +4006,6 @@ def test_determine_run_branch_and_governed_commit(tmp_path: Path, monkeypatch: p
     _git(repo, "commit", "-m", "init")
 
     (repo / "file.txt").write_text("updated\n", encoding="utf-8")
-    monkeypatch.setenv("KORU_GOVERNED_WORKTREE_OK", "1")
     ok, head = commit_worktree(repo, "ticket/468-run-test", "governed commit", ["file.txt"])
     assert ok, f"commit failed: {head}"
 
