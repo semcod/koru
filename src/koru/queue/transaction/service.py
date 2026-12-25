@@ -14,6 +14,7 @@ bottom, the orchestrator *is* the transaction's contract.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -66,6 +67,8 @@ from koru.queue.transaction.staging import stage_patch
 from koru.queue.types import CommandResult
 from koru.queue.verification_sandbox import run_verification
 from koru.queue.workspace import StagingAdmissionRequired, require_unmanaged_patch_workspace
+
+logger = logging.getLogger(__name__)
 
 ShellRunner = Callable[[str, Path], CommandResult]
 Authorizer = Callable[[PatchPlan, dict], PatchOutcome | None]
@@ -322,7 +325,16 @@ def _run_isolated(
         return _without_isolation(plan, freeze, shell_runner, journal)
     if staged.outcome is not None:
         return _refused(journal, staged.outcome)
-    _journal_step(journal, PHASE_STAGED, data={"verified": True})
+    _journal_step(
+        journal, PHASE_STAGED, data={"verified": True, "discriminating": staged.discriminating},
+    )
+    if staged.discriminating is False:
+        logger.warning(
+            "verify_not_discriminating: ticket=%s `%s` already passed before the patch, "
+            "so its pass does not show that the patch works",
+            plan.ticket_id,
+            plan.verify_command,
+        )
     if plan.mode == PROMOTION_BRANCH:
         # The verified result already lives on its own ref; deliberately nothing
         # is written to the shared working tree. The branch commit happened
