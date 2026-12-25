@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-539",
+  "summary": "Move the local model benchmark into the repository",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-539/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "scripts/local_model_benchmark.py",
+    "tests/test_local_model_benchmark.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d55479dadd852846fc1db996d9a3565381501861",
+    "targetBranch": "main",
+    "outcome": "The local model benchmark can be repeated from the repository, with its runner and scorer under test.",
+    "nonGoals": [
+      "Start or stop an Ollama server.",
+      "Store results as routing evidence.",
+      "Change the default model."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "One script with separate run and score steps; the UriBench contract is loaded from an explicit checkout instead of being copied.",
+      "components": [
+        {
+          "name": "benchmark",
+          "paths": [
+            "scripts/local_model_benchmark.py",
+            "tests/test_local_model_benchmark.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_local_model_benchmark.py tests/test_bound_evidence.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Unsuitable environments stop without a result, and only a repairing model with a confirmed identity is chosen."
+      }
+    ]
+  }
+}
