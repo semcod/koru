@@ -12,6 +12,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Iterator
@@ -19,6 +20,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
+
+from koru.repository_admission import AdmissionClient, AdmissionUnavailable
 
 
 def _git(project: Path, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
@@ -230,6 +233,8 @@ def commit_worktree(
     Only *paths* are staged. ``git add -A`` would sweep in whatever else the run
     left behind — koru's own event log, tool caches, test output — and the point
     of this commit is that it contains the reviewed patch and nothing else.
+    The repository's normal commit hooks always run: writer admission never
+    grants a ``--no-verify`` bypass.
     """
     switched = _git(worktree, "switch", "--quiet", "-c", branch)
     if switched.returncode != 0:
@@ -289,6 +294,10 @@ def prune_stale_worktrees(project: Path) -> None:
 class StagingAdmissionRequired(RuntimeError):
     """Legacy staging cannot satisfy this workspace's execution contract."""
 
+    def __init__(self, message: str, *, reason: str = "admission_denied") -> None:
+        super().__init__(message)
+        self.reason = reason
+
 
 def _git_overrides() -> bool:
     return any(
@@ -304,43 +313,239 @@ def _git_overrides() -> bool:
     )
 
 
-def has_valid_admission_lease(project: Path) -> bool:
-    """Return True when *project* carries a valid ticket intent + admission lease."""
-    try:
-        from koru.queue.lease import has_active_lease
+WRITER_ADMISSION_PROFILE_ENV = "KORU_WRITER_ADMISSION_PROFILE"
+WRITER_ADMISSION_PROFILE_SHA256_ENV = "KORU_WRITER_ADMISSION_PROFILE_SHA256"
+_WRITER_ADMISSION_SCHEMA = "koru.writer-admission-profile/v1"
+_WRITER_ADMISSION_LIMIT = 65_536
+_SHA256 = re.compile(r"[a-f0-9]{64}\Z")
+_TICKET_ID = re.compile(r"ticket-[0-9]{3,}\Z")
+_REPOSITORY_REF = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
+_BASE_SHA = re.compile(r"[a-f0-9]{40}\Z")
 
-        if has_active_lease(project):
-            return True
-    except Exception:
-        pass
-    ticket_id = project.name.split("--", 1)[0] if project.name.startswith("ticket-") else ""
-    has_intent = (project / ".governance" / "intent.json").is_file() or (
-        bool(ticket_id) and (project / "project" / ticket_id / "intent.json").is_file()
+
+def _admission_denied(reason: str, detail: str) -> StagingAdmissionRequired:
+    return StagingAdmissionRequired(
+        f"Governed patch execution requires protected controller admission; {reason}: {detail}",
+        reason=reason,
     )
-    if not has_intent:
-        return False
-    lease_candidates = [
-        project / ".subactor" / "leases" / f"{project.name}.json",
-        project.parent.parent / ".subactor" / "leases" / f"{project.name}.json",
-    ]
-    return any(candidate.is_file() for candidate in lease_candidates)
+
+
+def _external_admission_file(value: object, primary: Path, *, reason: str) -> Path:
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise _admission_denied(reason, "an absolute external path is required")
+    path = Path(value)
+    if (
+        not path.is_absolute()
+        or str(path) != value
+        or ".." in path.parts
+        or path.is_relative_to(primary)
+        or any(component.is_symlink() for component in (path, *path.parents))
+    ):
+        raise _admission_denied(reason, "the path must be canonical, external and symlink-free")
+    return path
+
+
+def _unique_document_fields(pairs: list[tuple[str, object]]) -> dict:
+    value: dict = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("duplicate document field")
+        value[key] = item
+    return value
+
+
+def _read_admission_document(path: Path, *, reason: str) -> tuple[bytes, object]:
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(_WRITER_ADMISSION_LIMIT + 1)
+    except OSError as exc:
+        raise _admission_denied(reason, "the document is unavailable") from exc
+    if len(raw) > _WRITER_ADMISSION_LIMIT:
+        raise _admission_denied(reason, "the document exceeds its size limit")
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_document_fields)
+    except (UnicodeError, ValueError) as exc:
+        raise _admission_denied(reason, "the document is not valid JSON") from exc
+    if not isinstance(value, dict):
+        raise _admission_denied(reason, "the document must be a JSON object")
+    return raw, value
+
+
+def _load_writer_admission_profile(primary: Path) -> dict | None:
+    """Load the operator-pinned profile that locates the canonical controller.
+
+    The profile is not admission evidence by itself; it only points at the
+    controller, the accepted request and its matching receipt. Every effect
+    still depends on the controller's live authenticated answer.
+    """
+    location = (os.environ.get(WRITER_ADMISSION_PROFILE_ENV) or "").strip()
+    pin = (os.environ.get(WRITER_ADMISSION_PROFILE_SHA256_ENV) or "").strip()
+    if not location and not pin:
+        return None
+    if not location or not _SHA256.fullmatch(pin):
+        raise _admission_denied(
+            "admission_profile_incomplete",
+            "both the profile path and its SHA-256 pin are required",
+        )
+    path = _external_admission_file(location, primary, reason="admission_profile_invalid")
+    raw, profile = _read_admission_document(path, reason="admission_profile_invalid")
+    if hashlib.sha256(raw).hexdigest() != pin:
+        raise _admission_denied("admission_profile_pin_mismatch", "the profile bytes changed")
+    if set(profile) != {"schema", "client", "client_sha256", "request", "receipt"} or (
+        profile.get("schema") != _WRITER_ADMISSION_SCHEMA
+    ):
+        raise _admission_denied("admission_profile_invalid", "the profile shape is unsupported")
+    return profile
+
+
+def _primary_checkout(project: Path) -> Path:
+    common = _git(project, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common.returncode != 0 or not common.stdout.strip():
+        raise _admission_denied(
+            "admission_primary_unavailable", "the primary checkout cannot be established"
+        )
+    return Path(common.stdout.strip()).parent
+
+
+def _ticket_worktree_id(project: Path) -> str:
+    name = Path(os.path.abspath(project)).name
+    return name.split("--", 1)[0] if name.startswith("ticket-") else ""
+
+
+def _local_ticket_intent(project: Path, ticket: str) -> dict | None:
+    if not _TICKET_ID.fullmatch(ticket):
+        return None
+    path = project / "project" / ticket / "intent.json"
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("ticket") != ticket:
+        return None
+    allowed = payload.get("allowedPaths")
+    if not isinstance(allowed, list) or not allowed or any(
+        not isinstance(item, str) or not item for item in allowed
+    ):
+        return None
+    return payload
+
+
+def _authenticated_writer_admission(project: Path, primary: Path) -> dict | None:
+    """Return the controller's authenticated admission, or ``None`` when absent.
+
+    This is the only writer-admission boundary. It binds the live controller
+    answer to the exact repository, ticket, worktree, branch, owner session,
+    scope and CAS/fencing cursor. An unavailable, malformed or mismatched
+    result fails closed; no environment flag, intent file or local lease file
+    can stand in for it.
+    """
+    profile = _load_writer_admission_profile(primary)
+    if profile is None:
+        return None
+    request = profile["request"]
+    receipt = profile["receipt"]
+    if not isinstance(request, dict) or not isinstance(receipt, dict):
+        raise _admission_denied("admission_profile_invalid", "request and receipt must be objects")
+    if set(request) != {
+        "schema", "requestId", "repositoryRef", "ticketId", "branchRef",
+        "worktreeId", "ownerSession", "planHash", "scopeHash", "baseSha",
+    } or request.get("schema") != "subactor.repository-admission-request/v1":
+        raise _admission_denied("admission_binding_mismatch", "the admission request shape is unsupported")
+
+    worktree = Path(os.path.abspath(project))
+    ticket = _ticket_worktree_id(worktree)
+    branch_ref = _git(worktree, "symbolic-ref", "--quiet", "HEAD").stdout.strip()
+    intent = _local_ticket_intent(worktree, ticket)
+    bindings = {
+        "repositoryRef": request.get("repositoryRef"),
+        "ticketId": ticket,
+        "branchRef": branch_ref,
+        "worktreeId": worktree.name,
+        "ownerSession": request.get("ownerSession"),
+        "planHash": request.get("planHash"),
+        "scopeHash": request.get("scopeHash"),
+        "baseSha": request.get("baseSha"),
+    }
+    if (
+        intent is None
+        or not _REPOSITORY_REF.fullmatch(str(request.get("repositoryRef") or ""))
+        or request.get("ticketId") != ticket
+        or request.get("worktreeId") != worktree.name
+        or request.get("branchRef") != branch_ref
+        or not branch_ref.startswith("refs/heads/")
+        or branch_ref == "refs/heads/main"
+        or not isinstance(request.get("ownerSession"), str)
+        or not request["ownerSession"].strip()
+        or not _SHA256.fullmatch(str(request.get("planHash") or ""))
+        or not _SHA256.fullmatch(str(request.get("scopeHash") or ""))
+        or not _BASE_SHA.fullmatch(str(request.get("baseSha") or ""))
+    ):
+        raise _admission_denied(
+            "admission_binding_mismatch",
+            "the request does not bind this repository, ticket, worktree, branch, owner and intent",
+        )
+
+    try:
+        client = AdmissionClient(
+            _external_admission_file(profile["client"], primary, reason="admission_profile_invalid"),
+            str(profile.get("client_sha256") or ""),
+            primary,
+        )
+        result = client.check(request, receipt)
+    except AdmissionUnavailable as exc:
+        raise _admission_denied("admission_controller_unavailable", str(exc)) from exc
+    except OSError as exc:
+        raise _admission_denied(
+            "admission_controller_unavailable", "the controller trust material is unavailable"
+        ) from exc
+    except (TypeError, KeyError, ValueError, AttributeError) as exc:
+        raise _admission_denied(
+            "admission_controller_invalid", "the controller returned an unusable answer"
+        ) from exc
+
+    if not isinstance(result, dict):
+        raise _admission_denied("admission_controller_invalid", "the controller returned no admission")
+    actual = result.get("bindings")
+    lease = result.get("lease")
+    receipt_lease = receipt.get("lease") if isinstance(receipt, dict) else None
+    if (
+        result.get("authorizationGranted") is not True
+        or not isinstance(actual, dict)
+        or any(actual.get(key) != value for key, value in bindings.items())
+        or not isinstance(lease, dict)
+        or lease.get("phase") != "editing"
+        or lease.get("ticketId") != ticket
+        or lease.get("worktreeId") != worktree.name
+        or lease.get("branchRef") != branch_ref
+        or lease.get("ownerSession") != request["ownerSession"]
+        or lease.get("scopeHash") != request["scopeHash"]
+        or not isinstance(lease.get("leaseId"), str)
+        or not lease["leaseId"]
+        or type(lease.get("leaseRevision")) is not int
+        or lease["leaseRevision"] < 1
+        or type(lease.get("fencingToken")) is not int
+        or lease["fencingToken"] < 1
+        or not isinstance(receipt_lease, dict)
+        or any(lease.get(key) != receipt_lease.get(key) for key in (
+            "leaseId", "leaseRevision", "fencingToken"
+        ))
+    ):
+        raise _admission_denied(
+            "admission_binding_mismatch",
+            "the controller result does not match this worktree's current writer cursor",
+        )
+    return result
 
 
 def _is_admitted_ticket_worktree(project: Path) -> bool:
-    """Return True when *project* is an admitted governed ticket worktree."""
-    if (os.environ.get("KORU_GOVERNED_WORKTREE_OK") or "").strip() == "1":
-        return True
-    resolved = Path(os.path.abspath(project))
-    if resolved.parent.name == ".worktrees" and resolved.name.startswith("ticket-"):
-        ticket_id = resolved.name.split("--", 1)[0]
-        if (resolved / ".governance" / "intent.json").is_file():
-            return True
-        if (resolved / "project" / ticket_id / "intent.json").is_file():
-            return True
-        proj_dir = resolved / "project"
-        if proj_dir.is_dir() and any(proj_dir.glob("ticket-*/intent.json")):
-            return True
-    return has_valid_admission_lease(resolved)
+    """Return True only for an authenticated governed ticket worktree."""
+    try:
+        resolved = Path(os.path.abspath(project))
+        return _authenticated_writer_admission(resolved, _primary_checkout(resolved)) is not None
+    except (StagingAdmissionRequired, OSError, ValueError):
+        return False
 
 
 def _has_governance_marker(root: Path) -> bool:
@@ -375,16 +580,15 @@ def require_unmanaged_patch_workspace(project: Path) -> None:
     absolute = Path(os.path.abspath(project))
     if any(path.is_symlink() for path in (absolute, *absolute.parents)):
         raise StagingAdmissionRequired("Patch execution through symlink paths is forbidden")
-    common = _git(project, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if common.returncode != 0 or not common.stdout.strip():
-        raise StagingAdmissionRequired("Cannot establish the primary checkout for patch execution")
-    primary = Path(common.stdout.strip()).parent
+    primary = _primary_checkout(project)
     if _has_governance_marker(project) or _has_governance_marker(primary):
-        if _is_admitted_ticket_worktree(project):
+        admission = _authenticated_writer_admission(absolute, primary)
+        if admission is not None:
             return
-        raise StagingAdmissionRequired(
-            "Governed patch execution requires native ticket allocation and protected controller "
-            "admission; legacy temporary worktrees and local lease files do not grant it"
+        raise _admission_denied(
+            "admission_required",
+            "an authenticated canonical controller result for this exact repository, ticket, "
+            "worktree, owner, scope and fencing revision is required",
         )
 
 

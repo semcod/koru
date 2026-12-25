@@ -1,0 +1,94 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-515",
+  "summary": "Extend scoped Semcod checks and create deduplicated Planfile repair tickets",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-515/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/semcod_slm/*.py",
+    "tests/test_semcod_checks.py",
+    "tests/test_semcod_protocols.py",
+    "tests/test_semcod_slm.py",
+    "tests/test_semcod_tickets.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "8c127a9d644d780b58128ecc220548875132da43",
+    "targetBranch": "main",
+    "outcome": "Extend scoped Semcod checks and create deduplicated Planfile repair tickets",
+    "nonGoals": [
+      "Do not change remote authority, start arbitrary commands or modify unrelated worktrees."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 38,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 9,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 2
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Run scoped Testwins, Sumd, Mdflow and Planfile checks through the existing Semcod interfaces. Validate report provenance, scope and failure signals. Preview bounded repairs from direct checks only. Require explicit CLI apply, respect fleet admission, reuse Planfile deduplication and preserve quality failures.",
+      "components": [
+        {
+          "name": "semcod-quality",
+          "paths": [
+            "src/koru/semcod_slm/*.py",
+            "tests/test_semcod_checks.py",
+            "tests/test_semcod_protocols.py",
+            "tests/test_semcod_slm.py",
+            "tests/test_semcod_tickets.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Extend scoped Semcod checks and create deduplicated Planfile repair tickets"
+      ],
+      "dataChanges": [
+        {
+          "kind": "component-local-state",
+          "component": "semcod-quality",
+          "description": "Apply creates ordinary Koru scan tickets via the existing Planfile writer. No store migration or change to ownership."
+        }
+      ],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the Semcod extension. Retain any existing Planfile records."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_semcod*.py tests/test_scan*.py"
+        ],
+        "evidence": "Run scoped Testwins, Sumd, Mdflow and Planfile checks through the existing Semcod interfaces. Validate report provenance, scope and failure signals."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/test_semcod*.py tests/test_scan*.py"
+        ],
+        "evidence": "Preview bounded repairs from direct checks only. Require explicit CLI apply, respect fleet admission, reuse Planfile deduplication and preserve quality failures."
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+# Optional Koru ask pilot on Python 3.12+. Install the host separately.
+# python -m pip install --find-links /path/to/approved-wheels -r tests/apifit/requirements.txt
+# Provide all wheels locally to avoid resolving a public namesake.
+--no-index
+apifit==0.4.1

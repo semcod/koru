@@ -1,0 +1,87 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-522",
+  "summary": "Enforce explicit GitEv queue admission and transport refusal precedence",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-522/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/queue/runner.py",
+    "src/koru/queue/runners.py",
+    "src/koru/repair_runs/gitev_route.py",
+    "tests/test_queue_explicit_shell_provider.py",
+    "tests/test_queue_gitev_admission.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "32a1765bcbeaf782a1c6d1f5415234660bc7fc3b",
+    "targetBranch": "main",
+    "outcome": "Enforce explicit typed snapshot-bound GitEv admission, refuse generic provider=gitev and unsupported transports before completion-contract blocking or claim, preserve central SubLLM route ownership, and verify 50 round-trips (17/17 admitted, 0/33 refused).",
+    "nonGoals": [
+      "Do not invoke central SubLLM for provider=gitev or unadmitted shell providers.",
+      "Do not modify foreign claim ticket-478 (src/koru/queue/ticket.py) or global SubLLM routing policy."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add fail-closed GitEv health-refactor admission and interrupted-bundle refusal in koru.repair_runs.gitev_route, check dedicated/unadmitted providers in _run_next_planfile_task_impl before completion-contract blocking, and align llm_request_transport_denial diagnostic codes.",
+      "components": [
+        {
+          "name": "queue-and-gitev-routing",
+          "paths": [
+            "src/koru/queue/runner.py",
+            "src/koru/queue/runners.py",
+            "src/koru/repair_runs/gitev_route.py"
+          ]
+        },
+        {
+          "name": "admission-tests",
+          "paths": [
+            "tests/test_queue_explicit_shell_provider.py",
+            "tests/test_queue_gitev_admission.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Added admit_gitev_queue_ticket and plan_admitted_health_ticket to koru.repair_runs.gitev_route."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit to restore prior queue precedence and gitev_route helpers."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 .subactor/cache/wave36-locked-venv/bin/python -m pytest -p no:cacheprovider -q tests/test_queue_explicit_shell_provider.py tests/test_queue_gitev_admission.py"
+        ],
+        "evidence": "50 round-trips (17/17 admitted, 0/33 refused), 2 completion-scope precedence regressions fixed, legacy SDK incompatibility and interrupted bundle refusal verified, central SubLLM ownership preserved."
+      }
+    ]
+  }
+}

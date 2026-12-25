@@ -27,6 +27,7 @@ from koru.queue.patch_retry import _filter_readonly_scan_artifacts
 from koru.queue.transaction.preflight import extract_patch
 from koru.queue.verify.legacy import resolve_legacy_verify_command
 from koru.queue.workspace import (
+    StagingAdmissionRequired,
     _is_admitted_ticket_worktree,
     _worktree_location,
     require_unmanaged_patch_workspace,
@@ -320,34 +321,46 @@ class TestFuzzyDiffRepairAndSanitization:
 
 
 class TestGovernedWorkspaceSupport:
-    def test_admitted_ticket_worktree_accepted_via_intent_json_or_env(
+    def test_governed_worktree_rejects_intent_and_environment_shortcuts(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        monkeypatch.delenv("KORU_GOVERNED_WORKTREE_OK", raising=False)
+        monkeypatch.delenv("KORU_WRITER_ADMISSION_PROFILE", raising=False)
+        monkeypatch.delenv("KORU_WRITER_ADMISSION_PROFILE_SHA256", raising=False)
         worktree = tmp_path / ".worktrees" / "ticket-450--example"
         ticket_dir = worktree / "project" / "ticket-450"
+        unrelated_dir = worktree / "project" / "ticket-999"
         ticket_dir.mkdir(parents=True)
+        unrelated_dir.mkdir(parents=True)
         _init_repo(worktree)
-        (ticket_dir / "intent.json").write_text('{"ticketId": "ticket-450"}', encoding="utf-8")
-
-        assert _is_admitted_ticket_worktree(worktree) is True
-        # Should not raise even when workspace_policy.yaml is present
-        (worktree / ".governance").mkdir(parents=True)
-        (worktree / ".governance" / "workspace_policy.yaml").write_text(
-            "schema_version: '1'\n", encoding="utf-8"
+        intent = '{"ticket": "ticket-450", "allowedPaths": ["src/**"]}'
+        (ticket_dir / "intent.json").write_text(intent, encoding="utf-8")
+        (unrelated_dir / "intent.json").write_text(
+            '{"ticket": "ticket-999", "allowedPaths": ["src/**"]}', encoding="utf-8"
         )
-        require_unmanaged_patch_workspace(worktree)
 
-        # Also test env var override on arbitrary path
+        # Neither a local intent nor a copied/unrelated intent is admission.
+        assert _is_admitted_ticket_worktree(worktree) is False
+
+        (worktree / ".governance").mkdir(parents=True)
+        (worktree / ".governance" / "manifest.json").write_text("{}", encoding="utf-8")
+        with pytest.raises(StagingAdmissionRequired):
+            require_unmanaged_patch_workspace(worktree)
+
+        # A process environment flag is not admission evidence either.
+        monkeypatch.setenv("KORU_GOVERNED_WORKTREE_OK", "1")
+        assert _is_admitted_ticket_worktree(worktree) is False
+        with pytest.raises(StagingAdmissionRequired):
+            require_unmanaged_patch_workspace(worktree)
+
         other = tmp_path / "custom_checkout"
         other.mkdir()
         _init_repo(other)
         (other / ".governance").mkdir()
-        (other / ".governance" / "workspace_policy.yaml").write_text(
-            "schema_version: '1'\n", encoding="utf-8"
-        )
-        monkeypatch.setenv("KORU_GOVERNED_WORKTREE_OK", "1")
-        assert _is_admitted_ticket_worktree(other) is True
-        require_unmanaged_patch_workspace(other)
+        (other / ".governance" / "manifest.json").write_text("{}", encoding="utf-8")
+        assert _is_admitted_ticket_worktree(other) is False
+        with pytest.raises(StagingAdmissionRequired):
+            require_unmanaged_patch_workspace(other)
 
     def test_worktree_location_uses_in_repo_worktrees_ticket_prefix(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -606,7 +619,7 @@ class TestScreenPatchQualityGate:
 
 class TestVerifyFailureReflexionAndLessonLedger:
     def test_verify_failure_reflexion_retries_and_records_self_repaired_lesson(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path
     ) -> None:
         from koru.queue.patch_retry import (
             apply_patch_with_retry,
@@ -614,7 +627,6 @@ class TestVerifyFailureReflexionAndLessonLedger:
             load_project_lessons,
         )
 
-        monkeypatch.setenv("KORU_GOVERNED_WORKTREE_OK", "1")
         _init_repo(tmp_path)
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
         _git(tmp_path, "add", "calc.py")

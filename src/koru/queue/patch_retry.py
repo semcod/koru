@@ -32,7 +32,7 @@ from koru.queue.evidence import (
     persist_evidence,
     provenance_from_result,
 )
-from koru.queue.journal import PHASE_COMPLETED, RunJournal
+from koru.queue.journal import PHASE_COMPLETED, PHASE_STAGED, RunJournal, read_events
 from koru.queue.patch_mode import (
     MANIFEST_MISMATCH,
     NO_PATCH_EMITTED,
@@ -708,7 +708,17 @@ def _authorization_record(authorize) -> dict | None:
     return dict(record) if record else None
 
 
-def _build_verify_record(plan: Any, ticket: dict, outcome: PatchOutcome | None) -> dict:
+def _verify_discriminating(project: Path, plan: Any) -> bool | None:
+    """Whether the gate told the patch apart from the baseline, per the run journal."""
+    for event in reversed(read_events(project, plan.run_id)):
+        if event.get("phase") == PHASE_STAGED:
+            return (event.get("data") or {}).get("discriminating")
+    return None
+
+
+def _build_verify_record(
+    project: Path, plan: Any, ticket: dict, outcome: PatchOutcome | None
+) -> dict:
     if not plan:
         return {}
     return {
@@ -716,6 +726,7 @@ def _build_verify_record(plan: Any, ticket: dict, outcome: PatchOutcome | None) 
         "source": plan.verify_source,
         "profile": str((ticket.get("inputs") or {}).get("verify_profile") or "") or None,
         "status": _verify_status(plan, outcome),
+        "discriminating": _verify_discriminating(project, plan),
     }
 
 
@@ -754,7 +765,7 @@ def _finish_run(
         or uuid4().hex[:12],
     )
     outcome = transaction.outcome
-    verify = _build_verify_record(plan, ticket, outcome)
+    verify = _build_verify_record(project, plan, ticket, outcome)
     promotion = _build_promotion_record(project, plan, run_id, outcome)
 
     bundle = build_evidence_bundle(

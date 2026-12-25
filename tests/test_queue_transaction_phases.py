@@ -9,6 +9,7 @@ inferred from a full run.
 from __future__ import annotations
 
 import contextlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -50,7 +51,13 @@ from koru.queue.transaction import (
     screen_direct_apply,
     screen_promotion_preconditions,
     skip_verify_baseline,
+    stage_patch,
     verify_output,
+)
+from koru.queue.transaction.preflight import (
+    PATCH_NEW_FILE_INVALID_SYNTAX,
+    new_file_additions,
+    screen_new_file_syntax,
 )
 from tests import _repolab
 
@@ -61,6 +68,26 @@ _DIFF = (
     "@@ -1 +1 @@\n"
     "-old\n"
     "+new\n"
+)
+
+
+_INVALID_PY_NEW = (
+    "diff --git a/src/broken.py b/src/broken.py\n"
+    "new file mode 100644\n"
+    "--- /dev/null\n"
+    "+++ b/src/broken.py\n"
+    "@@ -0,0 +1,2 @@\n"
+    "+def broken(:\n"
+    "+    return 1\n"
+)
+
+_INVALID_JS_NEW = (
+    "diff --git a/src/broken.mjs b/src/broken.mjs\n"
+    "new file mode 100644\n"
+    "--- /dev/null\n"
+    "+++ b/src/broken.mjs\n"
+    "@@ -0,0 +1 @@\n"
+    "+const value = ;\n"
 )
 
 
@@ -291,6 +318,132 @@ class TestScreenPreconditions(_RepoCase):
             self._commit_file(project, "a.txt", "old\n")
 
             self.assertIsNone(screen_direct_apply(self._plan(project)))
+
+
+class TestVerifyDiscrimination(_RepoCase):
+    """A gate that already passed is reported, but does not refuse the patch."""
+
+    def _stage(self, project: Path, codes: list[int], **ticket):
+        self._commit_file(project, "a.txt", "old\n")
+        inputs = {"verify_command": "node --test", "promotion_mode": PROMOTION_APPLY}
+        plan = build_patch_plan(project, {"id": "VD-1", "inputs": inputs, **ticket}, _DIFF)
+        replies = iter(codes)
+        return stage_patch(plan, lambda cmd, cwd: _reply(stdout="ran\n", returncode=next(replies)))
+
+    def test_each_baseline_is_told_apart(self) -> None:
+        cases = [
+            ([0, 0], {}, False),
+            ([1, 0], {}, True),
+            ([0], {"labels": ["type:development-defect"]}, None),
+        ]
+        for codes, ticket, expected in cases:
+            with self.subTest(codes=codes), tempfile.TemporaryDirectory() as tmp:
+                staged = self._stage(self._git_repo(tmp), codes, **ticket)
+                self.assertIsNone(staged.outcome, staged.outcome)
+                self.assertIs(staged.discriminating, expected)
+
+    def test_a_vacuous_pass_is_logged_and_kept_in_the_evidence(self) -> None:
+        from koru.queue.patch_retry import _build_verify_record
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self._git_repo(tmp)
+            self._commit_file(project, "a.txt", "old\n")
+            ticket = {
+                "id": "VD-2",
+                "inputs": {"verify_command": "node --test", "promotion_mode": PROMOTION_APPLY},
+            }
+            with self.assertLogs("koru.queue.transaction.service", "WARNING") as logs:
+                transaction = execute_patch_transaction(
+                    project, _reply(stdout=_DIFF), ticket, lambda cmd, cwd: _reply(stdout="ok\n"),
+                )
+
+            self.assertIsNone(transaction.outcome, transaction.outcome)
+            self.assertIn("verify_not_discriminating", logs.output[0])
+            record = _build_verify_record(project, transaction.plan, ticket, None)
+            self.assertEqual(record["status"], "passed")
+            self.assertIs(record["discriminating"], False)
+
+
+class TestNewFileSyntax(_RepoCase):
+    """A truncated new file must be refused before a vacuous gate can bless it."""
+
+    def test_a_new_python_file_that_does_not_parse_is_refused(self) -> None:
+        refusal = screen_new_file_syntax(_INVALID_PY_NEW)
+
+        assert refusal is not None
+        self.assertEqual(refusal.code, PATCH_NEW_FILE_INVALID_SYNTAX)
+        self.assertTrue(refusal.retryable)
+        self.assertIn("src/broken.py", refusal.message)
+
+    def test_a_valid_new_python_file_passes(self) -> None:
+        valid = (
+            "diff --git a/src/ok.py b/src/ok.py\n"
+            "new file mode 100644\n"
+            "--- /dev/null\n"
+            "+++ b/src/ok.py\n"
+            "@@ -0,0 +1 @@\n"
+            "+value = 1\n"
+        )
+
+        self.assertIsNone(screen_new_file_syntax(valid))
+
+    @unittest.skipUnless(shutil.which("node"), "node is required to parse JavaScript")
+    def test_a_new_mjs_file_that_does_not_parse_is_refused(self) -> None:
+        refusal = screen_new_file_syntax(_INVALID_JS_NEW)
+
+        assert refusal is not None
+        self.assertEqual(refusal.code, PATCH_NEW_FILE_INVALID_SYNTAX)
+        self.assertIn("src/broken.mjs", refusal.message)
+
+    @unittest.skipUnless(shutil.which("node"), "node is required to parse JavaScript")
+    def test_a_new_js_file_that_does_not_parse_is_refused(self) -> None:
+        broken = _INVALID_JS_NEW.replace(".mjs", ".js")
+
+        refusal = screen_new_file_syntax(broken)
+
+        assert refusal is not None
+        self.assertEqual(refusal.code, PATCH_NEW_FILE_INVALID_SYNTAX)
+        self.assertIn("src/broken.js", refusal.message)
+
+    @unittest.skipUnless(shutil.which("node"), "node is required to parse JavaScript")
+    def test_a_valid_esm_js_file_is_not_rejected_as_commonjs(self) -> None:
+        valid = (
+            "diff --git a/src/ok.js b/src/ok.js\n"
+            "new file mode 100644\n"
+            "--- /dev/null\n"
+            "+++ b/src/ok.js\n"
+            "@@ -0,0 +1 @@\n"
+            "+export const value = 1;\n"
+        )
+
+        self.assertIsNone(screen_new_file_syntax(valid))
+
+    def test_the_syntax_screen_runs_before_any_verification(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self._git_repo(tmp)
+            self._commit_file(project, "a.txt", "old\n")
+            ticket = {"id": "SYN-1", "files": ["a.txt"]}
+
+            def unused_gate(command: str, cwd: Path):
+                raise AssertionError("an unparsable new file must not reach the gate")
+
+            transaction = execute_patch_transaction(
+                project, _reply(stdout=_INVALID_PY_NEW), ticket, unused_gate,
+            )
+
+            assert transaction.outcome is not None
+            self.assertEqual(transaction.outcome.code, PATCH_NEW_FILE_INVALID_SYNTAX)
+            self.assertFalse((project / "src" / "broken.py").exists())
+
+    def test_files_without_git_headers_are_kept_apart(self) -> None:
+        diff = (
+            "--- /dev/null\n+++ b/a.py\n@@ -0,0 +1 @@\n+a = 1\n"
+            "--- /dev/null\n+++ b/b.py\n@@ -0,0 +1,2 @@\n+b = 2\n+\n"
+            "--- a/c.py\n+++ b/c.py\n@@ -1 +1 @@\n-c = (\n+c = [\n"
+        )
+
+        self.assertEqual(new_file_additions(diff), {"a.py": "a = 1\n", "b.py": "b = 2\n\n"})
+        self.assertIsNone(screen_new_file_syntax(diff))
 
 
 class TestManifestFreeze(_RepoCase):

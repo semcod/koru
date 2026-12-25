@@ -1,0 +1,91 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-525",
+  "summary": "Record released IDE plugin versions",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-525/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/koruide/src/koruide/plugin_version.py",
+    "plugins/koru-autopilot-antigravity/package.json",
+    "plugins/koru-autopilot-windsurf/package.json"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "690350a66cc4d8d97a8c138126824f0e29c3e604",
+    "targetBranch": "main",
+    "outcome": "The repository records the Antigravity 0.2.18 and Windsurf 0.2.14 plugin versions that were already built from the current sources.",
+    "nonGoals": [
+      "Building, installing or publishing a plugin",
+      "Updating the VSCodium build digest"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Commit the output of scripts/sync-plugin-build.py for the two plugins together with the matching expected versions in koruide.",
+      "components": [
+        {
+          "name": "plugin-versions",
+          "paths": [
+            "packages/koruide/src/koruide/plugin_version.py",
+            "plugins/koru-autopilot-antigravity/package.json",
+            "plugins/koru-autopilot-windsurf/package.json"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket-525 commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 scripts/sync-plugin-build.py --plugin koru-autopilot-antigravity",
+          "python3 scripts/sync-plugin-build.py --plugin koru-autopilot-windsurf"
+        ],
+        "evidence": "Both report that the build sha is already current and change no file."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/test_sync_plugin_build.py tests/test_autopilot_plugin_installer.py tests/test_lane_plugin_matching.py"
+        ],
+        "evidence": "Tests pass and package versions equal the expected versions in koruide."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "bash project/governance-check.sh --base origin/main"
+        ],
+        "evidence": "Governance check passes with 0 errors."
+      }
+    ]
+  }
+}

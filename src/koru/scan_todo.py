@@ -187,12 +187,12 @@ def count_todo_markers_in_project(
     koruignore_patterns = load_koruignore_patterns(project)
     walked = 0
     for path in project.rglob("*.py"):
-        if any(part in excludes for part in path.parts):
+        rel_path = path.relative_to(project)
+        if any(part in excludes for part in rel_path.parts):
             continue
         walked += 1
         if walked > max_files_walked:
             break
-        rel_path = path.relative_to(project)
         if is_koruignored(rel_path, koruignore_patterns):
             continue
         try:

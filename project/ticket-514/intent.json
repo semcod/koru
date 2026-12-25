@@ -1,0 +1,80 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-514",
+  "summary": "Document Semcod protocol contracts and verification in the Koru API reference",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-514/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/information/korudsl-koruapi.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "398cf9e9a33967667a11ac41598db583a5a2a2e8",
+    "targetBranch": "main",
+    "outcome": "Document Semcod protocol contracts and verification in the Koru API reference",
+    "nonGoals": [
+      "Do not change remote authority, start arbitrary commands or modify unrelated worktrees."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 38,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 9,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 2
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Document each supported transport, command vocabulary, model settings and evidence limitations in the canonical API reference.",
+      "components": [
+        {
+          "name": "protocol-bindings",
+          "paths": [
+            "docs/information/korudsl-koruapi.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Document Semcod protocol contracts and verification in the Koru API reference"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the additive protocol adapters and retain prior operations."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python scripts/public_api_inventory.py --package koruapi --package korudsl --check docs/information/korudsl-koruapi.md"
+        ],
+        "evidence": "Document each supported transport, command vocabulary, model settings and evidence limitations in the canonical API reference."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python scripts/public_api_inventory.py --package koruapi --package korudsl --check docs/information/korudsl-koruapi.md"
+        ],
+        "evidence": "Check index linkage, public API inventory, parsing examples and the 38 registered operations."
+      }
+    ]
+  }
+}

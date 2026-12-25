@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-518",
+  "summary": "Repair a stale absolute koru MCP command instead of reporting it configured",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-518/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/mcp_provision.py",
+    "tests/test_mcp_provision.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d42ca808aff91838b93d3cf475e68d8b9843bd93",
+    "targetBranch": "main",
+    "outcome": "A koru MCP entry whose command is a path that is missing or not executable is reported as not configured and is rewritten to the resolved koru path on provisioning (PLF-26007).",
+    "nonGoals": [
+      "Bare 'koru' commands keep their current meaning, because the IDE resolves them with its own PATH.",
+      "No change to other MCP servers, IDE detection or removal."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 40,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add _koru_command_runnable (path commands must be executable files). koru_mcp_configured returns False for a non-runnable path, and _maybe_upgrade_koru_command rewrites such a path to the resolved command, so auto_provision repairs it in place.",
+      "components": [
+        {
+          "name": "application",
+          "paths": [
+            "src/koru/mcp_provision.py",
+            "tests/test_mcp_provision.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit; stale paths are then reported as configured again."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_mcp_provision.py"
+        ],
+        "evidence": "project/ticket-518/README.md"
+      }
+    ]
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-521",
+  "summary": "Preserve explicit repair inputs with compatible Planfile",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "regression"
+  },
+  "allowedPaths": [
+    "project/ticket-521/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "pyproject.toml",
+    "uv.lock"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "af105c910e7740180b2b91691d9514757bbf1cbf",
+    "targetBranch": "main",
+    "outcome": "Preserve explicit repair and completion fields through the Planfile SDK used by Koru.",
+    "nonGoals": [
+      "Changing queue execution policy, upgrading unrelated dependencies or publishing code."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 1
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use the Planfile version already exercised with the Willman integration. Reconcile only the required Planfile and transitive lock entries.",
+      "components": [
+        {
+          "name": "dependency manifests",
+          "paths": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert both dependency manifests to restore the prior lock."
+    },
+    "runtimeDependencies": [
+      "subactor-procache"
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv lock --check --python 3.12",
+          "uv lock --check --python 3.13"
+        ],
+        "evidence": "Verify updated lock, dependency changes and supported interpreters."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/test_queue_explicit_shell_provider.py",
+          "Run the ten isolated SDK round trips recorded in project recovery."
+        ],
+        "evidence": "Fresh locked Python 3.12 environment: 21 passed, two known completion-scope precedence failures. Ten complete real SDK round trips with no mutation or model calls."
+      }
+    ]
+  }
+}

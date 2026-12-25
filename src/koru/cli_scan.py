@@ -68,11 +68,19 @@ def build_scan_parser() -> argparse.ArgumentParser:
         default="text",
         help="Output format for dry-run (default: text).",
     )
+    from koru.semcod_slm.cli import options
+
+    options(parser)
     return parser
 
 
 def scan_main(argv: list[str]) -> int:
-    args = build_scan_parser().parse_args(argv)
+    parser = build_scan_parser()
+    args = parser.parse_args(argv)
+    if args.semcod_checks or args.semcod_tool or args.semcod_evidence or args.slm is not None:
+        from koru.semcod_slm.cli import run
+
+        return run(parser, args)
     result = run_scan(
         project=args.project.resolve(),
         apply=args.apply,

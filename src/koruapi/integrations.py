@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .semcod_adapters import specs as semcod_specs
+
 
 @dataclass(frozen=True)
 class IntegrationSpec:
@@ -20,6 +22,7 @@ class IntegrationSpec:
 
 
 INTEGRATIONS: tuple[IntegrationSpec, ...] = (
+    *semcod_specs(IntegrationSpec),
     IntegrationSpec(
         id="context.build",
         title="LLM context brief",

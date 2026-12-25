@@ -7,9 +7,13 @@ that already exists, so a refusal here costs nothing and leaves nothing to undo.
 
 from __future__ import annotations
 
+import ast
 import os
 import re
+import shutil
+import subprocess
 from collections.abc import Iterable
+from fnmatch import fnmatchcase
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,6 +22,7 @@ from koru.proposal_envelope import (
     looks_like_proposal_envelope,
     parse_proposal_envelope,
 )
+from koru.queue.context_files import _is_readonly_scan_artifact
 from koru.queue.patch_mode import (
     NO_PATCH_EMITTED,
     PATCH_INTRODUCES_SYMLINK,
@@ -39,7 +44,7 @@ from koru.queue.patch_mode import (
 from koru.queue.transaction.result import PatchPlan
 from koru.queue.types import CommandResult
 
-#: A ticket opted into ``inputs.strict_files`` and the patch touches files it did not declare.
+#: The patch touches files outside the scope its ticket declared in ``files``.
 PATCH_TARGETS_OUTSIDE_DECLARED_FILES = "patch_targets_outside_declared_files"
 
 
@@ -263,16 +268,143 @@ def screen_diff_contents(diff: str) -> PatchOutcome | None:
     ``git apply`` blocks ``../`` traversal but not a link pointing anywhere on
     the filesystem, which would let a scoped patch reach outside its workspace.
     """
-    if not symlink_creations(diff) or symlinks_allowed():
+    if symlink_creations(diff) and not symlinks_allowed():
+        return PatchOutcome(
+            code=PATCH_INTRODUCES_SYMLINK,
+            message=(
+                "the patch creates a symlink, which would let it point outside the "
+                "workspace it is scoped to. Set KORU_QUEUE_ALLOW_SYMLINKS=1 if this "
+                "project legitimately needs agent-authored symlinks."
+            ),
+        )
+    return screen_new_file_syntax(diff)
+
+
+PATCH_NEW_FILE_INVALID_SYNTAX = "patch_new_file_invalid_syntax"
+
+_NEW_FILE_MODE_RE = re.compile(r"^new file mode\b")
+_HUNK_RE = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+_OLD_DEV_NULL_RE = re.compile(r"^---\s+/dev/null\s*$")
+_NEW_PATH_RE = re.compile(r"^\+\+\+\s+(?:b/)?(.+?)\s*$")
+_PYTHON_SUFFIXES = frozenset({".py"})
+_MJS_SUFFIXES = frozenset({".mjs"})
+
+
+def new_file_additions(diff: str) -> dict[str, str]:
+    """Reconstruct the full content of every file a diff introduces.
+
+    Only ``--- /dev/null`` / ``new file mode`` entries are returned: screens
+    that judge *new* files must not be handed a partial rewrite of an existing
+    one, whose untouched parts are not in the diff. Hunk line counts decide
+    where a body ends, because agents may omit the ``diff --git`` separator.
+    """
+    additions: dict[str, list[str]] = {}
+    target: str | None = None
+    is_new = False
+    old_left = new_left = 0
+
+    for line in diff.split("\n"):
+        if old_left > 0 or new_left > 0:
+            if line.startswith("\\"):
+                continue
+            if not line.startswith("+"):
+                old_left -= 1
+            if not line.startswith("-"):
+                new_left -= 1
+                if target is not None and is_new:
+                    additions[target].append(line[1:])
+            continue
+        hunk = _HUNK_RE.match(line)
+        if hunk:
+            old_left = int(hunk.group(1) or 1)
+            new_left = int(hunk.group(2) or 1)
+        elif line.startswith("diff --git "):
+            target, is_new = None, False
+        elif line.startswith("--- "):
+            is_new = bool(_OLD_DEV_NULL_RE.match(line))
+        elif _NEW_FILE_MODE_RE.match(line):
+            is_new = True
+        else:
+            path = _NEW_PATH_RE.match(line)
+            if path:
+                target = None if path.group(1) == "/dev/null" else path.group(1)
+                if target is not None and is_new:
+                    additions[target] = []
+    return {path: "\n".join(body) + ("\n" if body else "") for path, body in additions.items()}
+
+
+def _python_syntax_error(path: str, content: str) -> str | None:
+    try:
+        ast.parse(content, filename=path)
+    except SyntaxError as exc:
+        return f"{exc.msg} (line {exc.lineno})"
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
+def _node_syntax_error(path: str, content: str, *, module: bool) -> str | None:
+    node = shutil.which("node")
+    if node is None:
         return None
-    return PatchOutcome(
-        code=PATCH_INTRODUCES_SYMLINK,
-        message=(
-            "the patch creates a symlink, which would let it point outside the "
-            "workspace it is scoped to. Set KORU_QUEUE_ALLOW_SYMLINKS=1 if this "
-            "project legitimately needs agent-authored symlinks."
-        ),
-    )
+    args = [node, "--check"]
+    if module:
+        args.append("--input-type=module")
+    try:
+        completed = subprocess.run(
+            args,
+            input=content,
+            text=True,
+            capture_output=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode == 0:
+        return None
+    detail = (completed.stderr or completed.stdout or "").strip()
+    return detail[-400:] if detail else "node --check rejected the file"
+
+
+def _syntax_error_for(path: str, content: str) -> str | None:
+    suffix = Path(path).suffix.lower()
+    if suffix in _PYTHON_SUFFIXES:
+        return _python_syntax_error(path, content)
+    if suffix in _MJS_SUFFIXES:
+        return _node_syntax_error(path, content, module=True)
+    if suffix == ".js":
+        error = _node_syntax_error(path, content, module=False)
+        if error is not None and _node_syntax_error(path, content, module=True) is None:
+            return None
+        return error
+    return None
+
+
+def screen_new_file_syntax(diff: str) -> PatchOutcome | None:
+    """Refuse newly added .py/.js/.mjs files whose content cannot be parsed.
+
+    A truncated new file can still let a vacuous verify command pass, so the
+    file is judged before the gate runs. Python is parsed in-process; JavaScript
+    is handed to the project's ``node --check`` when node is available, with a
+    module-mode retry so ESM ``.js`` files are not rejected as CommonJS.
+    """
+    if os.environ.get("KORU_DISABLE_NEW_FILE_SYNTAX_GATE") == "1":
+        return None
+    for rel, content in new_file_additions(diff).items():
+        error = _syntax_error_for(rel, content)
+        if error is None:
+            continue
+        return PatchOutcome(
+            code=PATCH_NEW_FILE_INVALID_SYNTAX,
+            message=(
+                f"the patch adds {rel}, but its content does not parse: {error}. "
+                "Emit a complete, syntactically valid file, or leave it out of the patch."
+            ),
+            retryable=True,
+            diagnostics=error,
+        )
+    return None
 
 
 def build_patch_plan(
@@ -337,20 +469,69 @@ def run_patch_preflight(
     return build_patch_plan(project, ticket, diff, manifest, proposal=proposal), None
 
 
+#: Declared paths under these directories are run evidence, never a patch target.
+_EVIDENCE_DIRECTORIES = frozenset({".koru", ".planfile", ".wup"})
+_LINE_SUFFIX_RE = re.compile(r":\d+(?:-\d+)?$")
+
+
+def _declared_path(project: Path, raw: object) -> str:
+    """Spell a declared path the way diff targets are spelled."""
+    text = _LINE_SUFFIX_RE.sub("", str(raw).strip().replace("\\", "/"))
+    if text.startswith("/"):
+        try:
+            text = Path(text).relative_to(project).as_posix() + ("/" if text.endswith("/") else "")
+        except ValueError:
+            return text
+    while text.startswith("./"):
+        text = text[2:]
+    return text or "."
+
+
+def _is_evidence(path: str) -> bool:
+    """Whether a declared path says where a finding came from, not what to edit."""
+    return (
+        path.startswith("/")
+        or path.split("/", 1)[0] in _EVIDENCE_DIRECTORIES
+        or _is_readonly_scan_artifact(path)
+    )
+
+
+def _is_declared(project: Path, target: str, declared: Iterable[str]) -> bool:
+    """Match a target against declared files, directories and glob patterns."""
+    for entry in declared:
+        if entry in (".", target):
+            return True
+        if any(char in entry for char in "*?[") and fnmatchcase(target, entry):
+            return True
+        if target.startswith(entry.rstrip("/") + "/") and (
+            entry.endswith("/") or (project / entry).is_dir()
+        ):
+            return True
+    return False
+
+
 def undeclared_targets(plan: PatchPlan) -> tuple[str, ...]:
-    """Targets outside ``ticket.files`` when the ticket opted into strict files."""
+    """Targets outside the scope the ticket declared in ``files``.
+
+    Scanner tickets often list only the report a finding came from; that is
+    evidence, not a scope, so it restricts nothing. ``inputs.strict_files: true``
+    takes such a list literally, and ``false`` turns the check off.
+    """
     ticket = plan.ticket if isinstance(plan.ticket, dict) else {}
     inputs = ticket.get("inputs")
-    if not isinstance(inputs, dict) or inputs.get("strict_files") is not True:
+    strict = inputs.get("strict_files") if isinstance(inputs, dict) else None
+    if strict is False:
         return ()
-    declared = {
-        str(rel).replace("\\", "/").removeprefix("./") for rel in (ticket.get("files") or [])
-    }
+    declared = {_declared_path(plan.project, rel) for rel in (ticket.get("files") or []) if rel}
+    if strict is not True:
+        declared = {path for path in declared if not _is_evidence(path)}
     if not declared:
         return ()
     return tuple(
         sorted(
-            t for t in plan.targets if t.replace("\\", "/").removeprefix("./") not in declared
+            target
+            for target in plan.targets
+            if not _is_declared(plan.project, _declared_path(plan.project, target), declared)
         )
     )
 
@@ -362,10 +543,11 @@ def screen_promotion_preconditions(plan: PatchPlan) -> PatchOutcome | None:
         return PatchOutcome(
             code=PATCH_TARGETS_OUTSIDE_DECLARED_FILES,
             message=(
-                "inputs.strict_files is set and the patch touches files the ticket "
-                f"does not declare: {', '.join(outside)}. Declare them in ticket.files "
-                "or drop them from the patch."
+                "the patch touches files the ticket does not declare: "
+                f"{', '.join(outside)}. Drop them from the patch, declare them in "
+                "ticket.files, or set inputs.strict_files=false if the list is only a hint."
             ),
+            retryable=True,
         )
     if plan.mode != PROMOTION_COMMIT or repository_is_clean(plan.project):
         return None

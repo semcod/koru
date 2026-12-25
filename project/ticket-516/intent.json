@@ -1,0 +1,80 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-516",
+  "summary": "Document scoped Semcod quality checks and repair ticket workflow",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-516/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/information/korudsl-koruapi.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "35cc748312200d7cb94bf4d8e3f7f05c0c6663ab",
+    "targetBranch": "main",
+    "outcome": "Document scoped Semcod quality checks and repair ticket workflow",
+    "nonGoals": [
+      "Do not change remote authority, start arbitrary commands or modify unrelated worktrees."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 38,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 9,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 2
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Document the four new scoped readers, Planfile version requirements and the distinction between checks and reported results. Verify metadata, inventory, the thirteen analyzer contracts and read-only previews with isolated apply and deduplication.",
+      "components": [
+        {
+          "name": "semcod-quality",
+          "paths": [
+            "docs/information/korudsl-koruapi.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Document scoped Semcod quality checks and repair ticket workflow"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Restore the previous reference from Git."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_semcod*.py tests/test_public_api_inventory.py"
+        ],
+        "evidence": "Document the four new scoped readers, Planfile version requirements and the distinction between checks and reported results."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/test_semcod*.py tests/test_public_api_inventory.py"
+        ],
+        "evidence": "Verify metadata, inventory, the thirteen analyzer contracts and read-only previews with isolated apply and deduplication."
+      }
+    ]
+  }
+}

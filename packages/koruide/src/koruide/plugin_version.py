@@ -19,8 +19,8 @@ EXPECTED_PLUGIN_VERSIONS: dict[str, str] = {
     "cursor": "0.2.41",
     "vscode": "0.2.13",
     "vscodium": "0.2.32",
-    "windsurf": "0.2.13",
-    "antigravity": "0.2.17",
+    "windsurf": "0.2.14",
+    "antigravity": "0.2.18",
 }
 
 # Legacy alias: points at the VS Code-only umbrella plugin.

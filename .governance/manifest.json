@@ -64,7 +64,8 @@
           "docs/publication-local-onedev-validator.md",
           ".github/workflows/standard-pack-conformance.yml",
           "project2.sh",
-          "project/README.md"
+          "project/README.md",
+          "errors/**"
         ]
       },
       "infrastructure": {
@@ -97,6 +98,7 @@
           ".governance/standard-adoption.json",
           ".governance/standard-pack-evidence/**",
           ".coverage_data/**",
+          ".tillm/logs/**",
           ".tmp/code2llm-plugins/**",
           "SUMD.md",
           "SUMR.md",

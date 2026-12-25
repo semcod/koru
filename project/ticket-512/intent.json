@@ -1,0 +1,98 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-512",
+  "summary": "Run Semcod quality checks and ground Koru scan in local models up to 8B",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-512/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/cli_scan.py",
+    "src/koru/semcod_slm/**",
+    "src/koru/semcod_tools.py",
+    "tests/test_semcod_slm.py",
+    "src/koru/scan_todo.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "1353ed6c19d469ecba73e2ffa1ea5d19034cc235",
+    "targetBranch": "main",
+    "outcome": "Run Semcod checks, report evidence and prioritize bounded findings with local Ollama models of at most eight billion parameters.",
+    "nonGoals": [
+      "Run arbitrary commands from models, send source to remote providers, create tickets automatically or mutate deployment state."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 38,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 9,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 2
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extend koru scan with opt-in read-only adapters and a local inference selector constrained to observed finding identifiers.",
+      "components": [
+        {
+          "name": "semcod-scan",
+          "paths": [
+            "src/koru/cli_scan.py",
+            "src/koru/semcod_tools.py",
+            "src/koru/semcod_slm/**",
+            "tests/test_semcod_slm.py",
+            "src/koru/scan_todo.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "koru scan --semcod-checks --slm MODEL"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Remove the optional flags. Existing scan behavior remains unchanged."
+    },
+    "runtimeDependencies": [
+      "Installed Semcod CLIs (optional)",
+      "Local Ollama API (optional)"
+    ],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_semcod_slm.py tests/test_semcod_tools.py tests/test_scan.py"
+        ],
+        "evidence": "Collect typed local findings and account for missing tools and failures."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q tests/test_semcod_slm.py tests/test_semcod_tools.py tests/test_scan.py"
+        ],
+        "evidence": "Reject above-limit models and invented references and prevent raw source disclosure."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python -m pytest -q tests/test_semcod_slm.py tests/test_semcod_tools.py tests/test_scan.py"
+        ],
+        "evidence": "Exercise scan CLI and a real local SLM with project evidence."
+      }
+    ]
+  }
+}

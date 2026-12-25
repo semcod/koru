@@ -1,0 +1,78 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-532",
+  "summary": "Run npm verify with the project Python environment",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-532/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "package.json"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "e5a1d36fae06cf60783c084f24aa0ba7df9f8785",
+    "targetBranch": "main",
+    "outcome": "npm run verify works from a linked worktree in an environment without an activated virtualenv",
+    "nonGoals": [
+      "No change to the selected tests or to npm test."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use KORU_PYTHON, then the primary checkout's .venv, then python3.",
+      "components": [
+        {
+          "name": "root-package",
+          "paths": [
+            "package.json"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "npm run verify"
+        ],
+        "evidence": "The gate passes with the service PATH and no activated environment."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "npm run verify"
+        ],
+        "evidence": "Without a project environment python3 from PATH is used."
+      }
+    ]
+  }
+}

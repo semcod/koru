@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, urlparse
 from .integrations import list_integrations
 from .invoke import InvokeError, invoke_integration
 from .openapi import build_openapi_document
+from .semcod_adapters import http as semcod_http
+from .semcod_protocol import contracts, openapi_paths
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8790
@@ -28,6 +30,8 @@ def _json_response(handler: BaseHTTPRequestHandler, status: int, payload: dict[s
 
 def _read_json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
     length = int(handler.headers.get("Content-Length", "0") or "0")
+    if length < 0 or length > 1024 * 1024:
+        raise ValueError("Invalid request size")
     raw = handler.rfile.read(length) if length else b"{}"
     body = json.loads(raw.decode("utf-8") or "{}")
     if not isinstance(body, dict):
@@ -35,9 +39,7 @@ def _read_json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
     return body
 
 
-def _parse_invoke_request(
-    body: dict[str, Any], default_project: Path
-) -> tuple[str, str, Path, dict[str, Any]]:
+def _parse_invoke_request(body: dict[str, Any], default_project: Path) -> tuple[str, str, Path, dict[str, Any]]:
     integration_id = str(body.get("integration_id") or body.get("id") or "")
     method = str(body.get("method") or "run")
     project_raw = body.get("project") or str(default_project)
@@ -45,9 +47,7 @@ def _parse_invoke_request(
     payload = body.get("body") if isinstance(body.get("body"), dict) else body.get("payload")
     if not isinstance(payload, dict):
         payload = {
-            k: v
-            for k, v in body.items()
-            if k not in {"integration_id", "id", "method", "project", "body", "payload"}
+            k: v for k, v in body.items() if k not in {"integration_id", "id", "method", "project", "body", "payload"}
         }
     return integration_id, method, project, payload
 
@@ -62,10 +62,20 @@ def _handle_invoke_post(
     except json.JSONDecodeError as exc:
         _json_response(handler, 400, {"ok": False, "error": "invalid_json", "message": str(exc)})
         return
-    except ValueError as exc:
-        _json_response(handler, 400, {"ok": False, "error": "invalid_json", "message": str(exc)})
+    except (ValueError, RecursionError):
+        _json_response(handler, 400, {"ok": False, "error": "invalid_json"})
         return
-    integration_id, method, project, payload = _parse_invoke_request(body, default_project)
+    try:
+        integration_id, method, project, payload = _parse_invoke_request(body, default_project)
+    except (ValueError, OSError, RuntimeError):
+        _json_response(handler, 400, {"ok": False, "error": "invalid_project"})
+        return
+    if integration_id == "semcod" or integration_id.startswith("semcod."):
+        if project != default_project.resolve() or any(
+            key in body and not isinstance(body[key], dict) for key in ("body", "payload")
+        ):
+            _json_response(handler, 400, {"ok": False, "error": "invalid_semcod_scope"})
+            return
     try:
         result = invoke_integration(
             integration_id,
@@ -76,7 +86,12 @@ def _handle_invoke_post(
         _json_response(
             handler,
             200,
-            {"ok": True, "integration_id": integration_id, "method": method, "result": result},
+            {
+                "ok": result.get("success", True) if integration_id.split(".")[0] == "semcod" else True,
+                "integration_id": integration_id,
+                "method": method,
+                "result": result,
+            },
         )
     except InvokeError as exc:
         _json_response(handler, 400, {"ok": False, "error": "invoke_error", "message": str(exc)})
@@ -105,13 +120,15 @@ class KoruAPIHandler(BaseHTTPRequestHandler):
 
         parsed = urlparse(self.path)
         activity("API", f"GET {parsed.path}")
+        if parsed.path == "/api/v1/schema":
+            _json_response(self, 200, contracts())
+            return
         if parsed.path == "/health":
             _json_response(self, 200, {"ok": True, "service": "koruapi"})
             return
         if parsed.path in ("/api/v1/openapi.json", "/docs/openapi.json"):
-            spec = build_openapi_document(
-                host=self.server.server_address[0], port=self.server.server_address[1]
-            )
+            spec = build_openapi_document(host=self.server.server_address[0], port=self.server.server_address[1])
+            spec["paths"].update(openapi_paths())
             _json_response(self, 200, spec)
             return
         if parsed.path == "/api/v1/integrations":
@@ -160,6 +177,14 @@ class KoruAPIHandler(BaseHTTPRequestHandler):
 
         parsed = urlparse(self.path)
         activity("API", f"POST {parsed.path}")
+        if parsed.path in ("/api/v1/query", "/api/v1/dsl"):
+            try:
+                status, result = semcod_http(self.project, parsed.path, _read_json_body(self))
+            except (ValueError, RecursionError):
+                _json_response(self, 400, {"ok": False, "error": "invalid_json"})
+                return
+            _json_response(self, status, result)
+            return
         if parsed.path != "/api/v1/invoke":
             _json_response(self, 404, {"ok": False, "error": "not_found"})
             return

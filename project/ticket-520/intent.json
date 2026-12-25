@@ -1,0 +1,98 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-520",
+  "summary": "Route bounded Python refactoring requests to GitEv planning",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-520/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/nlp2koru/src/nlp2koru/apply.py",
+    "packages/nlp2koru/src/nlp2koru/to_dsl.py",
+    "packages/nlp2koru/tests/test_gitev_route.py",
+    "src/koru/repair_runs/gitev_route.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "fd36a4b8e04f38cf4802c8fd6d49d9bc18fa4143",
+    "targetBranch": "main",
+    "outcome": "Route bounded Python refactoring requests to GitEv planning",
+    "nonGoals": [
+      "No model dispatch, application, promotion or changes to Willman queue state."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxAffectedComponents": 2,
+      "maxImplementationFiles": 5,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Refuse refactor mentions before generic setup or model routing. Plan only explicit Python requests or exact ready Willman templates via the existing optional GitEv package.",
+      "components": [
+        {
+          "name": "planning",
+          "paths": [
+            "src/koru/repair_runs/gitev_route.py"
+          ]
+        },
+        {
+          "name": "nlp2koru",
+          "paths": [
+            "packages/nlp2koru/src/nlp2koru/apply.py",
+            "packages/nlp2koru/src/nlp2koru/to_dsl.py",
+            "packages/nlp2koru/tests/test_gitev_route.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Optional gitev_bundle and gitev_tests for local planning through both NLP apply functions."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit to restore the previous NLP routing."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q packages/nlp2koru/tests tests/test_repair_runs_gitev_slm.py tests/test_semcod_contract.py"
+        ],
+        "evidence": "Positive single Python and exact Willman template selections."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest -q packages/nlp2koru/tests tests/test_repair_runs_gitev_slm.py tests/test_semcod_contract.py"
+        ],
+        "evidence": "No dispatch for mixed, negative or unsafe requests."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python -m pytest -q packages/nlp2koru/tests tests/test_repair_runs_gitev_slm.py tests/test_semcod_contract.py"
+        ],
+        "evidence": "Verify local plans and fail after source drift."
+      }
+    ]
+  }
+}

@@ -59,6 +59,17 @@ class SemcodTool:
 # Python libraries shipped under a different name than their CLI, but
 # in the semcod ecosystem they match.
 _TOOLS: tuple[tuple[str, str, str, str | None], ...] = (
+    ("code2logic", "source structure", "code2logic . -f json", "code2logic"),
+    ("docval", "documentation quality", "docval scan docs --no-llm", "docval"),
+    ("testless", "coverage candidates", "testless missing -s src", "testless"),
+    ("testwins", "rendered UI evidence", "testwins validate --help", "testwins"),
+    ("pyqual", "quality configuration", "pyqual validate", "pyqual"),
+    ("pactfix", "dependency diagnostics", "pactfix --help", "pactfix"),
+    ("diagit", "workspace diagnostics", "diagit audit --help", "diagit"),
+    ("projan", "project scope inventory", "projan --scope-only", "projan"),
+    ("gitev", "verified Git evidence", "gitev --help", "gitev"),
+    ("fixos", "host diagnostics", "fixos --help", "fixos"),
+    ("swop", "provider selection", "swop --help", "swop"),
     ("planfile", "ticket lifecycle (source of truth)", "planfile ticket <verb>", "planfile"),
     ("koru", "this gate — closed-loop automation", "koru / koru scan / koru --queue", "koru"),
     ("wup", "real-time file/service watcher", "wup watch / wup status", "wup"),
@@ -98,8 +109,9 @@ _TOOLS: tuple[tuple[str, str, str, str | None], ...] = (
         "protogate",
     ),
     ("rebuild", "git history walker / quality replay", "rebuild walk / rebuild serve", "rebuild"),
-    ("mdflow", "markdown dependency analyzer", "mdflow graph / mdflow check", "mdflow"),
-    ("metrun", "execution intelligence and bottlenecks", "metrun run / metrun report", "metrun"),
+    ("mdflow", "markdown dependency analyzer", "mdflow analyze <file> / mdflow scan <dir>", "mdflow"),
+    ("metrun", "execution intelligence and bottlenecks", "metrun profile <script> / metrun scan <script>", "metrun"),
+    ("bottlenecks", "code, runtime and pipeline bottleneck finder", "bottlenecks code <path>", "bottlenecks"),
     ("tillm", "shell LLM client control plane", "tillm drive --client <id>", "tillm"),
 )
 

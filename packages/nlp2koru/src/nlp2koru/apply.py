@@ -5,13 +5,14 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from dsl2koru.bus import dispatch
 from dsl2koru.result import DslResult
 
 from nlp2koru.llm_backend import LLMBackend
-from nlp2koru.to_dsl import to_dsl, to_dsl_lines
+from nlp2koru.to_dsl import RefactorPlanRequired, to_dsl, to_dsl_lines
 
 _DSL2KORU_VERBS = frozenset(
     {"QUERY_REPAIR_HISTORY", "QUERY_LANE_STATUS", "VALIDATE_LANE", "RESOLVE", "REPAIR_RUN"}
@@ -66,12 +67,29 @@ def _compat_executor() -> Callable[..., dict[str, Any]]:
     return candidate if callable(candidate) else _execute_line
 
 
+def _plan_refactor(
+    prompt: str, project: str | None, bundle: Path | None, tests: tuple[str, ...]
+) -> ApplyResult:
+    if not project or bundle is None:
+        return ApplyResult(ok=False, prompt=prompt, data={"tool": "gitev", "stage": "needs_input"},
+                           error="GitEv planning requires project and gitev_bundle")
+    from koru.repair_runs.gitev_route import plan_refactor
+
+    try:
+        receipt = plan_refactor(prompt, Path(project), bundle, tests=tests)
+    except (OSError, ValueError, RuntimeError, SyntaxError) as exc:
+        return ApplyResult(ok=False, prompt=prompt, error=str(exc))
+    return ApplyResult(ok=True, prompt=prompt, data=receipt)
+
+
 def apply_nl(
     prompt: str,
     *,
     project: str | None = None,
     use_llm: bool = False,
     llm_backend: LLMBackend | None = None,
+    gitev_bundle: Path | None = None,
+    gitev_tests: tuple[str, ...] = (),
 ) -> ApplyResult:
     try:
         line = to_dsl(prompt, project=project, use_llm=use_llm, llm_backend=llm_backend)
@@ -86,6 +104,8 @@ def apply_nl(
             lines=[line],
             results=[payload],
         )
+    except RefactorPlanRequired:
+        return _plan_refactor(prompt, project, gitev_bundle, gitev_tests)
     except Exception as exc:
         return ApplyResult(ok=False, prompt=prompt, error=str(exc))
 
@@ -97,12 +117,15 @@ def apply_prompt(
     llm_model: str | None = None,
     default_file: str | None = None,
     single_action: bool = False,
+    gitev_bundle: Path | None = None,
+    gitev_tests: tuple[str, ...] = (),
 ) -> ApplyResult:
     """Compatibility multi-line application owned by canonical nlp2koru."""
-    lines = to_dsl_lines(text, use_llm=use_llm, llm_model=llm_model)
-    if single_action:
-        lines = lines[:1]
+    lines: list[str] = []
     try:
+        lines = to_dsl_lines(text, use_llm=use_llm, llm_model=llm_model)
+        if single_action:
+            lines = lines[:1]
         execute = _compat_executor()
         results = [execute(line, default_file=default_file) for line in lines if line.strip()]
         return ApplyResult(
@@ -112,6 +135,8 @@ def apply_prompt(
             lines=lines,
             results=results,
         )
+    except RefactorPlanRequired:
+        return _plan_refactor(text, default_file, gitev_bundle, gitev_tests)
     except Exception as exc:
         return ApplyResult(
             ok=False,

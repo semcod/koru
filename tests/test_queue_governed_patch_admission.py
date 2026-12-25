@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -9,9 +11,11 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from koru.queue import workspace
 from koru.queue.patch_mode import PROMOTION_FAILED
 from koru.queue.transaction import execute_patch_transaction
 from koru.queue.transaction.result import StagingResult
+from koru.repository_admission import AdmissionUnavailable
 from tests import _repolab
 
 DIFF = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new\n"
@@ -27,6 +31,8 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
         "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
         "KORU_QUEUE_WORKTREE", "KORU_QUEUE_PROMOTION_MODE",
+        "KORU_GOVERNED_WORKTREE_OK", "KORU_WRITER_ADMISSION_PROFILE",
+        "KORU_WRITER_ADMISSION_PROFILE_SHA256",
     ):
         monkeypatch.delenv(key, raising=False)
     root = tmp_path / "repo"
@@ -209,3 +215,221 @@ def test_branch_promotion_does_not_leak_governed_worktree_override(
     )
     assert result.outcome is None
     assert "KORU_GOVERNED_WORKTREE_OK" not in os.environ
+
+
+def _admission_result(request: dict) -> dict:
+    keys = (
+        "repositoryRef", "ticketId", "branchRef", "worktreeId",
+        "ownerSession", "planHash", "scopeHash", "baseSha",
+    )
+    bindings = {key: request[key] for key in keys}
+    lease = {
+        "schema": "wellmanifest.change-lease/v1",
+        "phase": "editing",
+        "leaseId": "lease-fixture",
+        "ownerActor": "agent:fixture",
+        "targetBranch": "main",
+        "leaseRevision": 7,
+        "fencingToken": 3,
+        "expiresAt": "2099-01-01T00:00:00Z",
+        "ticketId": request["ticketId"],
+        "worktreeId": request["worktreeId"],
+        "branchRef": request["branchRef"],
+        "ownerSession": request["ownerSession"],
+        "scopeHash": request["scopeHash"],
+    }
+    return {
+        "schema": "subactor.repository-admission/v1",
+        "requestId": request["requestId"],
+        "authorizationGranted": True,
+        "capabilities": ["workspace_write"],
+        "policySha256": "a" * 64,
+        "authorityRef": "policy:fixture",
+        "admissionExpiresAt": "2099-01-01T00:00:00Z",
+        "bindings": bindings,
+        "lease": lease,
+    }
+
+
+def _write_admission_profile(
+    tmp_path: Path,
+    root: Path,
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    write_intent: bool = True,
+    mutator=None,
+) -> tuple[dict, dict]:
+    ticket = root.name.split("--", 1)[0]
+    branch = git(root, "symbolic-ref", "HEAD")
+    if write_intent:
+        intent = root / "project" / ticket / "intent.json"
+        intent.parent.mkdir(parents=True, exist_ok=True)
+        intent.write_text(
+            json.dumps({"ticket": ticket, "allowedPaths": ["a.txt"]}), encoding="utf-8"
+        )
+    request = {
+        "schema": "subactor.repository-admission-request/v1",
+        "requestId": "request-fixture",
+        "repositoryRef": "semcod/koru",
+        "ticketId": ticket,
+        "branchRef": branch,
+        "worktreeId": root.name,
+        "ownerSession": "session-fixture",
+        "planHash": "1" * 64,
+        "scopeHash": "2" * 64,
+        "baseSha": git(repo, "rev-parse", "HEAD"),
+    }
+    result = _admission_result(request)
+    if mutator is not None:
+        mutator(result)
+    receipt = json.loads(json.dumps(result))
+    client = tmp_path / "writer-client.json"
+    client.write_text("{}", encoding="utf-8")
+    receipt_path = tmp_path / "writer-receipt.json"
+    receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+    profile = {
+        "schema": "koru.writer-admission-profile/v1",
+        "client": str(client),
+        "client_sha256": "b" * 64,
+        "request": request,
+        "receipt": receipt,
+    }
+    profile_path = tmp_path / "writer-profile.json"
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    monkeypatch.setenv(workspace.WRITER_ADMISSION_PROFILE_ENV, str(profile_path))
+    monkeypatch.setenv(
+        workspace.WRITER_ADMISSION_PROFILE_SHA256_ENV,
+        hashlib.sha256(profile_path.read_bytes()).hexdigest(),
+    )
+    return request, result
+
+
+def _install_admission_client(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    result: dict | None = None,
+    error: Exception | None = None,
+) -> list[dict]:
+    calls: list[dict] = []
+
+    class Client:
+        def __init__(self, config, sha256, primary):
+            calls.append({"config": config, "sha256": sha256, "primary": primary})
+
+        def check(self, request, receipt):
+            if error is not None:
+                raise error
+            return result
+
+    monkeypatch.setattr(workspace, "AdmissionClient", Client)
+    return calls
+
+
+def test_genuine_controller_admission_allows_patch(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = governed_root(repo, True)
+    _, result = _write_admission_profile(tmp_path, root, repo, monkeypatch)
+    calls = _install_admission_client(monkeypatch, result=result)
+    monkeypatch.setenv("KORU_QUEUE_WORKTREE", "0")
+    runner = Mock(return_value=_repolab.reply())
+
+    outcome = execute_patch_transaction(
+        root, _repolab.reply(stdout=DIFF),
+        {"id": "T-1", "inputs": {"promotion_mode": "apply"}}, runner,
+    )
+
+    assert outcome.outcome is None
+    assert (root / "a.txt").read_text() == "new\n"
+    assert calls and calls[0]["primary"] == repo
+    runner.assert_not_called()
+
+
+@pytest.mark.parametrize("lease_body", [
+    '{"phase":"editing","fencingToken":999,"capability":"workspace_write"}',
+    '{"schema":"wellmanifest.change-lease/v1","ticketId":"ticket-001","phase":"released"}',
+    "{not-valid-json",
+])
+def test_environment_flag_and_local_lease_are_not_admission(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, lease_body: str,
+) -> None:
+    root = governed_root(repo, True)
+    lease = root / ".subactor/leases" / f"{root.name}.json"
+    lease.parent.mkdir(parents=True)
+    lease.write_text(lease_body)
+    monkeypatch.setenv("KORU_GOVERNED_WORKTREE_OK", "1")
+    monkeypatch.setenv("KORU_QUEUE_WORKTREE", "0")
+    runner = Mock(return_value=_repolab.reply())
+
+    result = execute_patch_transaction(
+        root, _repolab.reply(stdout=DIFF),
+        {"id": "T-1", "inputs": {"promotion_mode": "apply"}}, runner,
+    )
+
+    assert_refused(result, root, runner)
+
+
+def test_copied_unrelated_ticket_intent_cannot_authorize(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = governed_root(repo, True)
+    _write_admission_profile(tmp_path, root, repo, monkeypatch, write_intent=False)
+    unrelated = root / "project" / "ticket-999" / "intent.json"
+    unrelated.parent.mkdir(parents=True)
+    unrelated.write_text(
+        json.dumps({"ticket": "ticket-999", "allowedPaths": ["a.txt"]}), encoding="utf-8"
+    )
+    calls = _install_admission_client(monkeypatch, result={})
+    monkeypatch.setenv("KORU_QUEUE_WORKTREE", "0")
+    runner = Mock(return_value=_repolab.reply())
+
+    result = execute_patch_transaction(
+        root, _repolab.reply(stdout=DIFF),
+        {"id": "T-1", "inputs": {"promotion_mode": "apply"}}, runner,
+    )
+
+    assert_refused(result, root, runner)
+    assert not calls
+
+
+def test_unavailable_controller_fails_closed_with_structured_reason(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = governed_root(repo, True)
+    _write_admission_profile(tmp_path, root, repo, monkeypatch)
+    _install_admission_client(
+        monkeypatch, error=AdmissionUnavailable("controller offline"),
+    )
+    monkeypatch.setenv("KORU_QUEUE_WORKTREE", "0")
+    runner = Mock(return_value=_repolab.reply())
+
+    result = execute_patch_transaction(
+        root, _repolab.reply(stdout=DIFF),
+        {"id": "T-1", "inputs": {"promotion_mode": "apply"}}, runner,
+    )
+
+    assert_refused(result, root, runner)
+    assert "admission_controller_unavailable" in result.outcome.message
+    assert "https" not in result.outcome.message
+
+
+def test_foreign_controller_binding_cannot_authorize(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = governed_root(repo, True)
+    _, foreign = _write_admission_profile(
+        tmp_path, root, repo, monkeypatch,
+        mutator=lambda result: result["bindings"].update(worktreeId="ticket-999--foreign"),
+    )
+    _install_admission_client(monkeypatch, result=foreign)
+    monkeypatch.setenv("KORU_QUEUE_WORKTREE", "0")
+    runner = Mock(return_value=_repolab.reply())
+
+    result = execute_patch_transaction(
+        root, _repolab.reply(stdout=DIFF),
+        {"id": "T-1", "inputs": {"promotion_mode": "apply"}}, runner,
+    )
+
+    assert_refused(result, root, runner)
+    assert "admission_binding_mismatch" in result.outcome.message

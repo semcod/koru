@@ -1,0 +1,98 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-536",
+  "summary": "Refuse undeclared patch files and truncated new files",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-536/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/queue/patch_retry.py",
+    "src/koru/queue/transaction/preflight.py",
+    "src/koru/queue/transaction/result.py",
+    "src/koru/queue/transaction/service.py",
+    "src/koru/queue/transaction/staging.py",
+    "tests/test_queue_transaction_phases.py",
+    "tests/test_strict_files.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "2324c0b6da23a5a6185fca40602e5bb3850cf3f8",
+    "targetBranch": "main",
+    "outcome": "The patch queue refuses files outside a declared scope and unparsable new files, and reports a gate that had already passed.",
+    "nonGoals": [
+      "Do not refuse patches because the gate already passed.",
+      "No change to verification commands or admission."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 60,
+    "budgets": {
+      "maxImplementationFiles": 7,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Enforce ticket.files by default in preflight, ignoring entries that are scan evidence; parse new files before staging; carry the baseline comparison through StagingResult, journal and evidence.",
+      "components": [
+        {
+          "name": "queue-patch-transaction",
+          "paths": [
+            "src/koru/queue/transaction/preflight.py",
+            "src/koru/queue/transaction/staging.py",
+            "src/koru/queue/transaction/result.py",
+            "src/koru/queue/transaction/service.py",
+            "src/koru/queue/patch_retry.py",
+            "tests/test_strict_files.py",
+            "tests/test_queue_transaction_phases.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit; inputs.strict_files=false disables the scope check per ticket."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "pytest tests/test_strict_files.py"
+        ],
+        "evidence": "Undeclared targets are refused; evidence-only lists restrict nothing."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "pytest tests/test_queue_transaction_phases.py -k NewFileSyntax"
+        ],
+        "evidence": "Truncated new files never reach the gate."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "pytest tests/test_queue_transaction_phases.py -k Discrimination"
+        ],
+        "evidence": "A vacuous pass is logged and recorded."
+      }
+    ]
+  }
+}
