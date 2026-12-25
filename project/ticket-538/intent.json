@@ -29,10 +29,10 @@
       "Change the default model.",
       "Add a benchmark runner to Koru."
     ],
-    "complexity": "XS",
+    "complexity": "S",
     "estimatedMinutes": 20,
     "budgets": {
-      "maxImplementationFiles": 3,
+      "maxImplementationFiles": 2,
       "maxAffectedComponents": 1,
       "maxPublicInterfaceChanges": 0,
       "maxRuntimeDependencies": 0
