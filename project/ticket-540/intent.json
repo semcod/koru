@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-540",
+  "summary": "Unblock the Koru main CI at the lint step",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-540/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/test_koru_registry_dsl.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "7affa745614ab27be4612f245022f38c9ddafeab",
+    "targetBranch": "main",
+    "outcome": "The main CI of Koru passes its lint step again, so the later steps run and show their real state.",
+    "nonGoals": [
+      "Repair the test failures behind the lint step.",
+      "Change the lint rules."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Shorten the one line that is over the limit instead of raising the limit.",
+      "components": [
+        {
+          "name": "tests",
+          "paths": [
+            "tests/test_koru_registry_dsl.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m ruff check src tests",
+          "python -m pytest -q tests/test_koru_registry_dsl.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Ruff reports nothing for src and tests, and the registry test still passes."
+      }
+    ]
+  }
+}
