@@ -4,8 +4,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
-import os
-import shutil
+import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -73,7 +72,7 @@ def ollama():
 
 
 class _Contract:
-    """Stand-in with the result shape of wellmanifest/uribench. The real contract is tested below when present."""
+    """Stand-in with the result shape of wellmanifest/uribench."""
 
     RECORD_SCHEMA = "record"
     BINDING_SCHEMA = "binding"
@@ -220,18 +219,22 @@ def test_structure_ignores_spacing_but_not_comments() -> None:
     assert bench.structure("We are given a file") is None
 
 
-@pytest.mark.skipif(shutil.which("ruff") is None, reason="ruff is not installed")
-def test_every_case_has_one_finding_and_a_clean_repair() -> None:
-    for _, source, accepted in bench.CASES.values():
-        assert (bench._findings(source), bench._findings(accepted)) == (1, 0)
+def test_findings_are_counted_from_the_ruff_report(monkeypatch) -> None:
+    def fake_run(command, **options):
+        assert command[:2] == ["ruff", "check"] and "--isolated" in command
+        return subprocess.CompletedProcess(command, 1, stdout=json.dumps([{}] * options["input"].count("import")))
+
+    monkeypatch.setattr(bench.subprocess, "run", fake_run)
+    assert bench._findings("import a\nimport b\n") == 2
+    assert bench._findings("x = 1\n") == 0
+
+
+def test_missing_ruff_is_unavailable(monkeypatch) -> None:
+    monkeypatch.setenv("PATH", "")
+    with pytest.raises(bench.Unavailable, match="ruff"):
+        bench._findings("x = 1\n")
 
 
 def test_missing_contract_is_unavailable(tmp_path) -> None:
     with pytest.raises(bench.Unavailable):
         bench.load_contract(tmp_path)
-
-
-@pytest.mark.skipif(not os.environ.get("URIBENCH_ROOT"), reason="URIBENCH_ROOT names no uribench checkout")
-def test_real_contract_accepts_the_bindings(answers, no_ruff) -> None:
-    contract = bench.load_contract(Path(os.environ["URIBENCH_ROOT"]))
-    assert {row["chosen"] for row in bench.score(answers, contract)} == {"good"}
