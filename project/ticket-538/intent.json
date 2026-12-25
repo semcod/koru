@@ -1,0 +1,72 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-538",
+  "summary": "Report the first bound benchmark of two local models",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-538/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/analysis/local-model-lint-benchmark-2026-12-25.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d55479dadd852846fc1db996d9a3565381501861",
+    "targetBranch": "main",
+    "outcome": "The first bound benchmark of two local models is documented with its limits.",
+    "nonGoals": [
+      "Change the default model.",
+      "Add a benchmark runner to Koru."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Publish the result as one analysis document and keep raw answers in the ignored recovery folder.",
+      "components": [
+        {
+          "name": "docs",
+          "paths": [
+            "docs/analysis/local-model-lint-benchmark-2026-12-25.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The document passes the documentation standard and names every round and the later scorer change."
+      }
+    ]
+  }
+}
