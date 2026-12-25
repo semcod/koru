@@ -1,0 +1,89 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-510",
+  "summary": "Koru GitEv demonstration and timing",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-510/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/README.md",
+    "docs/analysis/koru-gitev-local.md",
+    "docs/assets/koru-gitev/koru.gif"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "targetBranch": "main",
+    "outcome": "Show the local Koru GitEv workflow and report comparable timings on qwen3.5:4b.",
+    "nonGoals": [
+      "Publishing to an external site or a production service."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 38,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep the terminal recording and measured comparison in the Koru documentation.",
+      "components": [
+        {
+          "name": "Koru documentation",
+          "paths": [
+            "docs/README.md",
+            "docs/analysis/koru-gitev-local.md",
+            "docs/assets/koru-gitev/koru.gif"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Remove the guide, the dedicated animation and their index entry."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ffprobe -count_frames docs/assets/koru-gitev/koru.gif"
+        ],
+        "evidence": "Read a multi-frame GIF of the tested task."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "sha256sum docs/assets/koru-gitev/koru.gif"
+        ],
+        "evidence": "Check the recording digest, applied file digest, test counts and timing samples."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "git diff --cached --check"
+        ],
+        "evidence": "Check local links, instructions and documentation against the repository baseline."
+      }
+    ],
+    "acceptedBaseSha": "64bba92967b73d36b5127e5b6c3bea6f14e587c9"
+  }
+}

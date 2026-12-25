@@ -1,5 +1,7 @@
 # koru — Documentation
 
+- [Lokalna refaktoryzacja z GitEv i Qwen 3.5 4B](analysis/koru-gitev-local.md) · [Nagranie GIF](assets/koru-gitev/koru.gif) — pilotaż; opcji `--gitev` nie ma jeszcze w `main`.
+- [Local model lint benchmark](analysis/local-model-lint-benchmark-2026-12-25.md) — first benchmark of two local models with results bound to exact conditions, and its limits.
 - [Rola Koru w lokalnym stosie integracji agentowych](information/composio-integration-role.md) — zakres odpowiedzialności i kryteria porównania z Composio.
 
 This directory contains the full documentation for **koru** — a closed-loop
