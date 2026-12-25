@@ -1,0 +1,78 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-537",
+  "summary": "Accept only bound benchmark results as routing evidence",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-537/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/queue/routing/bound_evidence.py",
+    "src/koru/queue/routing/ranking.py",
+    "tests/test_bound_evidence.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "aa82fd4dadf30d9a568c80b2f1826e9e81143f8b",
+    "targetBranch": "main",
+    "outcome": "Koru ranks a model only by a benchmark result that is bound to its exact conditions and model, and an unknown cost is not free.",
+    "nonGoals": [
+      "Run models or a benchmark server.",
+      "Copy the UriBench contract.",
+      "Close bench-adopt-01 as a whole."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Read the binding result of wellmanifest/uribench at the boundary and map it to the existing ProbeResult, so that ranking and ledger keep their shape.",
+      "components": [
+        {
+          "name": "routing",
+          "paths": [
+            "src/koru/queue/routing/bound_evidence.py",
+            "src/koru/queue/routing/ranking.py",
+            "tests/test_bound_evidence.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_bound_evidence.py tests/test_uribench_routing.py tests/test_benchmark_router.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Foreign, malformed and unproven results do not change the ranking, and an equal candidate with a known cost wins over an unknown one."
+      }
+    ]
+  }
+}

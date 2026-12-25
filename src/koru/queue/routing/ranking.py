@@ -1,6 +1,7 @@
 """Candidate ranking and routing decisions based on capabilities and daily probe evidence."""
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 
 from .contracts import Candidate, Decision, ProbeResult, Task, ToolClass
@@ -77,7 +78,7 @@ def rank_candidates(
         if probe and probe.status in {"ok", "verified", "passed"}:
             tier = 0
             duration = probe.duration_ms
-            cost = probe.cost if probe.cost is not None else 0.0
+            cost = probe.cost if probe.cost is not None else math.inf  # unknown is not free
             q_score = probe.quality_score
         elif probe and probe.status in {"failed", "error", "timeout"}:
             tier = 2
