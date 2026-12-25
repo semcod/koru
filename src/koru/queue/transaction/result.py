@@ -58,6 +58,9 @@ class StagingResult:
 
     isolated: bool
     outcome: PatchOutcome | None = None
+    #: ``False`` when the gate had already passed without the patch, so its pass
+    #: says nothing about the change; ``None`` when no baseline was recorded.
+    discriminating: bool | None = None
 
     @classmethod
     def unavailable(cls) -> StagingResult:
@@ -65,9 +68,9 @@ class StagingResult:
         return cls(isolated=False)
 
     @classmethod
-    def verified(cls) -> StagingResult:
+    def verified(cls, *, discriminating: bool | None = None) -> StagingResult:
         """The patch applied and passed its gate in isolation."""
-        return cls(isolated=True)
+        return cls(isolated=True, discriminating=discriminating)
 
     @classmethod
     def refused(cls, outcome: PatchOutcome) -> StagingResult:

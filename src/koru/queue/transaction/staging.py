@@ -85,7 +85,7 @@ def _stage_patch(
                 return StagingResult.refused(promoted)
         else:
             reverse_unified_diff(staged, plan.diff)
-        return StagingResult.verified()
+        return StagingResult.verified(discriminating=baseline.discriminating)
 
 
 @dataclass(frozen=True)
@@ -94,6 +94,12 @@ class _Baseline:
 
     ok: bool = True
     output: str = ""
+    ran: bool = True
+
+    @property
+    def discriminating(self) -> bool | None:
+        """Whether a pass after the patch differs from the result before it."""
+        return not self.ok if self.ran else None
 
 
 def _record_baseline(
@@ -109,7 +115,7 @@ def _record_baseline(
     apart — red→green is a fix.
     """
     if skip_verify_baseline(plan.ticket):
-        return _Baseline()
+        return _Baseline(ran=False)
     result = run_verification(plan.verify_command, staged, shell_runner)
     if result.returncode == 0:
         return _Baseline()
