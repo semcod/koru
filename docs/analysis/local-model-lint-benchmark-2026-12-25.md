@@ -9,7 +9,7 @@
   "owner": "semcod/koru",
   "scope": "repository",
   "created": "2026-12-25",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "review_after": "2027-03-25",
   "source_revision": "d55479dadd852846fc1db996d9a3565381501861",
   "affected_repositories": ["semcod/koru"],
@@ -43,7 +43,9 @@ with temperature 0, seed 1, 4 threads, a context of 4096 and a limit of 2000 tok
 Thinking was switched off in the request.
 
 A separate script judged the answers without running them. An answer passes when its
-syntax tree equals the one accepted repair; comments and spacing are not compared.
+syntax tree and comments equal the one accepted repair; spacing is not compared.
+The first verdicts did not compare comments. The stored answers were judged again on
+2026-12-26 with the stricter rule, and this report gives those results.
 UriBench `assess` bound every result to the case, prompt, environment, scripts, Koru
 revision and installed model digest. Koru then ranked both models for each case.
 
@@ -61,7 +63,7 @@ folder `.subactor/recovery/bench-adopt-01-20261225/round3`. They are not public.
 | File | SHA-256 |
 | --- | --- |
 | `answers.json` | `5a3d56b5176fa74088ca144184534d00d135704f68135b923a6f931afb079749` |
-| `report.json` | `359e5f5210234af5127b58aa0a736ed599c62c71ce7a949a6a015b938176bfca` |
+| `report.json` (first verdicts) | `359e5f5210234af5127b58aa0a736ed599c62c71ce7a949a6a015b938176bfca` |
 | `run2.py` | `b7fa63128cb1312ebaf4072d68c2242d145aafc33ecd70111e4742a36f8911af` |
 | `judge.py` | `8d3e945e2b35bedf2ef283e252185d176316a30d8d253d19f447217faae19c6b` |
 | `cases.py` | `39932391db8dc97938e1e904b6eb23e1e6cca0e7a831c689ef98ce79c0d7cc12` |
@@ -71,27 +73,27 @@ folder `.subactor/recovery/bench-adopt-01-20261225/round3`. They are not public.
 
 | Case | `qwen3.5:4b` | `qwen3:4b` | Koru chose |
 | --- | --- | --- | --- |
-| unused import | pass, 5.5 s | cut at the limit, 315.0 s | `qwen3.5:4b` |
+| unused import | line commented out, 5.5 s | cut at the limit, 315.0 s | no proof for either |
 | one of two imports | pass, 4.0 s | pass, 279.0 s | `qwen3.5:4b` |
 | unused name in an import | pass, 4.3 s | pass, 204.9 s | `qwen3.5:4b` |
 | f-string without placeholders | returned unchanged, 3.1 s | cut at the limit, 237.1 s | no proof for either |
 | comparison to `None` | pass, 4.5 s | pass, 122.2 s | `qwen3.5:4b` |
 | unused variable | other change than accepted, 4.3 s | pass, 183.1 s | `qwen3:4b` |
-| Passed | 4 of 6 | 4 of 6 | |
+| Passed | 3 of 6 | 4 of 6 | |
 
 - `qwen3:4b` wrote its reasoning into the answer although thinking was off. It used 1258
   to 2000 tokens per case; `qwen3.5:4b` used 16 to 27.
 - For the unused import, `qwen3.5:4b` commented the line out instead of deleting it. The
-  scorer accepts that, because comments are not compared.
+  first scorer accepted that and gave the model 4 of 6.
 - For the unused variable, `qwen3.5:4b` silenced the finding with `_ = count`. Ruff
   reports nothing, but the repair was not accepted.
 
 <!-- docs:section hypotheses -->
 ## Hypotheses
 
-On such repairs `qwen3.5:4b` is probably the better first choice of the two, because it
-is many times faster at the same score. More cases and repeated runs would have to
-confirm this.
+`qwen3.5:4b` may be the better first choice of the two when time matters, because it is
+many times faster at a similar score. One case of difference in six says nothing about
+quality. More cases and repeated runs would have to confirm either point.
 
 <!-- docs:section limitations -->
 ## Limitations
@@ -104,7 +106,8 @@ confirm this.
   result of `qwen3.5:4b` is the same either way.
 - The scorer is separate from the runner, but the same agent wrote both.
 - Other work was running on the computer, so the times are approximate. The model load
-  time is not included in them.
+  time is not included in them. A repeated run of `qwen3.5:4b` on 2026-12-26 gave the
+  same verdicts but took 12 to 62 s per case.
 - The cost is recorded as 0 because no paid service was used. Electricity is not counted.
 
 <!-- docs:section recommendations -->
@@ -112,5 +115,5 @@ confirm this.
 
 - Keep the default model unchanged. The evidence is an observation and grants no right to
   execute anything.
-- Before using such results for routing, move the runner and scorer into the repository
-  with tests, use more cases, repeat each run and compare comments too.
+- Before using such results for routing, use more cases and repeat each run. The runner
+  and scorer move into the repository, with tests, in ticket-539.
