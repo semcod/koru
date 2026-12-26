@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-552",
+  "summary": "Fix final two clean-CI coru package tests in cli_readiness and cli_diagnose",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-552/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/coru/src/coru/cli_readiness.py",
+    "packages/coru/src/coru/cli_diagnose.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f9f714f951ad08387530a6045367c4bea27a9a14",
+    "targetBranch": "main",
+    "outcome": "Resolve the last 2 failing tests in coru CI/package-tests (run 52009427304) so the entire 174-test suite passes without koru or koruide installed.",
+    "nonGoals": [
+      "Modifying test files or changing runtime behavior when koru/koruide are installed."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Treat terminal_kind='system' as 'integrated' when terminal_integrated is True in cli_readiness._build_ownership_checks, and invoke _repair_reload_ide/_repair_connect_plugin before falling back to _run_koru_lane replay in cli_diagnose._attempt_plugin_self_heal when koru readiness is unavailable.",
+      "components": [
+        {
+          "name": "coru-cli-readiness-diagnose",
+          "paths": [
+            "packages/coru/src/coru/cli_readiness.py",
+            "packages/coru/src/coru/cli_diagnose.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "pytest -o addopts= packages/coru/tests -q (with koru and koruide imports blocked)",
+          "./project/governance-check.sh --infer-ticket-base --no-cache"
+        ],
+        "evidence": "174/174 coru package tests pass with koru and koruide absent, and governance check passes with 0 errors."
+      }
+    ]
+  }
+}
