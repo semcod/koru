@@ -22,6 +22,47 @@ def _intent_to_plan(intent) -> Plan:
     )
 
 
+def _load_stdlib_heuristic_plan(repo_root: Path):
+    """Load pure-stdlib nlp2koru.to_dsl.heuristic_plan without third-party __init__ deps."""
+    import importlib.util
+    import types
+
+    uri_pkg_dir = repo_root / "packages" / "uri2koru" / "src" / "uri2koru"
+    uri_path = uri_pkg_dir / "uri.py"
+    nlp2uri_path = uri_pkg_dir / "nlp2uri.py"
+    to_dsl_path = repo_root / "packages" / "nlp2koru" / "src" / "nlp2koru" / "to_dsl.py"
+    if not (uri_path.is_file() and nlp2uri_path.is_file() and to_dsl_path.is_file()):
+        return None
+
+    def _load(name: str, path: Path):
+        spec = importlib.util.spec_from_file_location(name, path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load {name} from {path}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+
+    keys = ("uri2koru", "uri2koru.uri", "uri2koru.nlp2uri", "_coru_nlp2koru_to_dsl")
+    saved = {k: sys.modules.get(k) for k in keys}
+    try:
+        pkg = types.ModuleType("uri2koru")
+        pkg.__path__ = [str(uri_pkg_dir)]
+        sys.modules["uri2koru"] = pkg
+        _load("uri2koru.uri", uri_path)
+        _load("uri2koru.nlp2uri", nlp2uri_path)
+        module = _load("_coru_nlp2koru_to_dsl", to_dsl_path)
+        return getattr(module, "heuristic_plan", None)
+    except Exception:
+        return None
+    finally:
+        for key, previous in saved.items():
+            if previous is None:
+                sys.modules.pop(key, None)
+            else:
+                sys.modules[key] = previous
+
+
 def _import_heuristic_plan_fn():
     try:
         from nlp2coru.heuristic import heuristic_plan
@@ -52,7 +93,7 @@ def _import_heuristic_plan_fn():
 
         return heuristic_plan
     except ImportError:
-        return None
+        return _load_stdlib_heuristic_plan(repo_root)
 
 
 def _heuristic_plan(text: str) -> Plan:
