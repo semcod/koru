@@ -1743,18 +1743,18 @@ requires-dist = [
     { name = "testql", marker = "extra == 'testql'", specifier = ">=1.2.64" },
     { name = "tiktoken", marker = "extra == 'agent'", specifier = ">=0.8,<1.0" },
     { name = "tiktoken", marker = "extra == 'all'", specifier = ">=0.8,<1.0" },
-    { name = "tillm", specifier = ">=0.1.35" },
-    { name = "tillm", marker = "extra == 'all'", specifier = ">=0.1.35" },
-    { name = "tillm", marker = "extra == 'tillm'", specifier = ">=0.1.35" },
+    { name = "tillm", specifier = ">=0.1.45" },
+    { name = "tillm", marker = "extra == 'all'", specifier = ">=0.1.45" },
+    { name = "tillm", marker = "extra == 'tillm'", specifier = ">=0.1.45" },
     { name = "types-pyyaml", marker = "extra == 'all'", specifier = ">=6.0,<7.0" },
     { name = "types-pyyaml", marker = "extra == 'dev'", specifier = ">=6.0,<7.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'all'", specifier = ">=0.30,<1.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'api'", specifier = ">=0.30,<1.0" },
-    { name = "vdisplay", marker = "extra == 'all'", specifier = ">=0.1.58" },
-    { name = "vdisplay", marker = "extra == 'dev'", specifier = ">=0.1.58" },
-    { name = "vdisplay", marker = "extra == 'observe'", specifier = ">=0.1.58" },
-    { name = "vdisplay", marker = "extra == 'vdisplay'", specifier = ">=0.1.58" },
-    { name = "vdisplay", marker = "extra == 'vision'", specifier = ">=0.1.58" },
+    { name = "vdisplay", marker = "extra == 'all'", specifier = ">=0.1.59" },
+    { name = "vdisplay", marker = "extra == 'dev'", specifier = ">=0.1.59" },
+    { name = "vdisplay", marker = "extra == 'observe'", specifier = ">=0.1.59" },
+    { name = "vdisplay", marker = "extra == 'vdisplay'", specifier = ">=0.1.59" },
+    { name = "vdisplay", marker = "extra == 'vision'", specifier = ">=0.1.59" },
     { name = "websockets", marker = "extra == 'all'", specifier = ">=12.0,<17.0" },
     { name = "websockets", marker = "extra == 'mesh'", specifier = ">=12.0,<17.0" },
     { name = "websockets", marker = "extra == 'observe'", specifier = ">=12.0,<17.0" },
@@ -1795,7 +1795,7 @@ dev = [
     { name = "ruff", specifier = ">=0.11,<0.16" },
     { name = "tagi", specifier = ">=0.49.0" },
     { name = "types-pyyaml", specifier = ">=6.0,<7.0" },
-    { name = "vdisplay", specifier = ">=0.1.58" },
+    { name = "vdisplay", specifier = ">=0.1.59" },
 ]
 
 [[package]]
@@ -3882,11 +3882,11 @@ wheels = [
 
 [[package]]
 name = "tillm"
-version = "0.1.44"
+version = "0.1.45"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/98/d4/f4e046727e0593ac18a5ae3bc87638b4a44c3f22905d895a2bbdf4197c20/tillm-0.1.44.tar.gz", hash = "sha256:989890a0646ceb24752de968a465580212a33fdd514e14a3119b30f06e4e2984", size = 72188, upload-time = "2026-07-19T12:50:50.694Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ab/9e/62b037a1b68bf7da056b9a65944da0abdcf945ce8053211592e6387b9ccb/tillm-0.1.45.tar.gz", hash = "sha256:3c6d0a1c0e3e2fb95e6d722bec5df723f139eed720be1a94619920aaca03cb24", size = 80162, upload-time = "2026-12-26T08:33:55.464Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e1/34/91ccebf4939d16dde395653dbbff686c83d2a56cf231feebc3c6db65e0b3/tillm-0.1.44-py3-none-any.whl", hash = "sha256:b0c05720511d2208de79211d31d99bc11d85dd39cd0871ef7098a8df7830d6c0", size = 58578, upload-time = "2026-07-19T12:50:49.239Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/ee/840b95a2f8f26fd288b6f61626e5ffe4c0b77f0b426af12b19ac71a1735d/tillm-0.1.45-py3-none-any.whl", hash = "sha256:d646ed3d221677745bf2f5402a0f0ed84bf3ea1432a819c2a2efe33695f2727c", size = 70206, upload-time = "2026-12-26T08:33:54.286Z" },
 ]
 
 [[package]]
@@ -4159,11 +4159,11 @@ wheels = [
 
 [[package]]
 name = "vdisplay"
-version = "0.1.58"
+version = "0.1.59"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/3b/28/f6eb1185781e380fd7c195783bf71e870a86ba6a89c014c4eb16f6463e09/vdisplay-0.1.58.tar.gz", hash = "sha256:a9341fb73339d67b1efd74f956d2f8a553e84c38cd2b811e51b7e739e5609666", size = 505922, upload-time = "2026-07-19T20:05:51.604Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9b/33/9075a6511328409aa76c0c737bb5d3efceb99a9dac560d7f2c41c81e3b36/vdisplay-0.1.59.tar.gz", hash = "sha256:7f5fec1226fa9eeac7b5ef65699381a507164779594e63a69aafe2106932a4fc", size = 513339, upload-time = "2026-12-26T08:31:50.729Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5f/d2/b89bb85ca55ee0528f549440bb6bafee943d59bb0ef12145f5c0da67b319/vdisplay-0.1.58-py3-none-any.whl", hash = "sha256:01a0f6169d173832d44cef56fd40146c2b0d96ff145af0c64ee57b5a1c9f9c36", size = 478303, upload-time = "2026-07-19T20:05:49.625Z" },
+    { url = "https://files.pythonhosted.org/packages/53/6f/7f44120af8f5704a8898cc825b525001103b304464549bc33e28a752871b/vdisplay-0.1.59-py3-none-any.whl", hash = "sha256:139640d886d46e1d992cacb9dea95cbf75a50196fc6bff0a0a83bc1d22b155f2", size = 484638, upload-time = "2026-12-26T08:31:48.186Z" },
 ]
 
 [[package]]

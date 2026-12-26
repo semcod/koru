@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-542",
+  "summary": "Use the released vdisplay 0.1.59 and tillm 0.1.45",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-542/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "pyproject.toml",
+    "uv.lock"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "47f99f3f888dbcb64f21b61bbd75a191214adb4a",
+    "targetBranch": "main",
+    "outcome": "Koru installs the vdisplay and tillm versions that contain the code it imports, so the last 20 failures of the main CI end.",
+    "nonGoals": [
+      "Change Koru code.",
+      "Upgrade other dependencies."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Require the released versions as lower bounds and lock them, instead of pinning Git revisions.",
+      "components": [
+        {
+          "name": "dependencies",
+          "paths": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "uv lock --check --no-sources",
+          "uv sync --frozen --extra quality",
+          "python -m pytest -q",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The lock is current, only two packages change, and the full test suite passes in an environment installed from the lock."
+      }
+    ]
+  }
+}
