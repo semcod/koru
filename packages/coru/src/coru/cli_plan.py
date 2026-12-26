@@ -33,6 +33,7 @@ def _import_heuristic_plan_fn():
     sibling_src_dirs = (
         repo_root / "packages" / "nlp2coru" / "src",
         repo_root / "packages" / "nlp2koru" / "src",
+        repo_root / "packages" / "uri2koru" / "src",
         repo_root / "packages" / "dsl2coru" / "src",
         repo_root / "packages" / "dsl2koru" / "src",
     )

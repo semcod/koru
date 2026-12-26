@@ -1,0 +1,72 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-549",
+  "summary": "Add packages/uri2koru/src to coru cli_plan sibling_src_dirs",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-549/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/coru/src/coru/cli_plan.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "13c42fd8068f7bcf8ff95c7ea72643265db041e9",
+    "targetBranch": "main",
+    "outcome": "Allow coru.cli_plan._import_heuristic_plan_fn() to import nlp2coru.heuristic in clean CI where uri2koru is not pre-installed, fixing all 4 test_heuristic_plan_* CI failures.",
+    "nonGoals": [
+      "Modifying cli_readiness.py, cli_diagnose.py, or any test files."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add repo_root / 'packages' / 'uri2koru' / 'src' to sibling_src_dirs in coru.cli_plan._import_heuristic_plan_fn().",
+      "components": [
+        {
+          "name": "coru-cli-plan",
+          "paths": [
+            "packages/coru/src/coru/cli_plan.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -o addopts= packages/coru/tests/test_coru_cli.py -k heuristic_plan -q (with non-coru repo packages stripped from sys.path)",
+          "./project/governance-check.sh --infer-ticket-base --no-cache"
+        ],
+        "evidence": "All 4 test_heuristic_plan_* tests pass in an isolated sys.path matching CI, and governance check passes with 0 errors."
+      }
+    ]
+  }
+}
