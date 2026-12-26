@@ -68,7 +68,6 @@ def execute_conversation_plan(plan: dict[str, Any], sandbox: Any | None = None) 
 
 def export_trace(conversation_id: str, *, client: ConversationTestClient | None = None) -> dict[str, Any]:
     """Export a conversation trace suitable for TestQL scenario generation."""
-    del conversation_id  # trace is held on the client state for mock/local runs
     active = client or ConversationTestClient()
     payload = active.export_trace()
     payload["conversationId"] = payload.get("conversationId") or conversation_id

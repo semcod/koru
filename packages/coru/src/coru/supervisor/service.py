@@ -6,13 +6,16 @@ import os
 import signal
 import time
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import TYPE_CHECKING, Callable, Sequence
 
 from coru.supervisor.daemon_ctl import start_daemon, stop_daemon
 from coru.supervisor.models import LaneHealth, LaneRecord
 from coru.supervisor.paths import default_http_host, default_http_port, pid_path, registry_path
 from coru.supervisor.probe import probe_lane_health
 from coru.supervisor.registry import load_registry, save_registry, update_lane_health
+
+if TYPE_CHECKING:
+    from coru.supervisor.http_server import SupervisorHTTPServer
 
 
 class SupervisorService:

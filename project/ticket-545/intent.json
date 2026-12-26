@@ -1,0 +1,87 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-545",
+  "summary": "Fix UnboundLocalError in nlpshim export_trace and missing TYPE_CHECKING import in SupervisorService",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-545/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/coru/src/coru/supervisor/service.py",
+    "packages/nlpshim/src/nlpshim/conversation_test_api.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "18008048a93e58d51a309288c96290f451a40ec2",
+    "targetBranch": "main",
+    "outcome": "export_trace no longer raises UnboundLocalError when payload lacks conversationId, and SupervisorService declares SupervisorHTTPServer under TYPE_CHECKING.",
+    "nonGoals": [
+      "Change runtime import order of SupervisorHTTPServer.",
+      "Modify unrelated packages or tests."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Remove the premature del conversation_id in nlpshim.conversation_test_api.export_trace and add a TYPE_CHECKING-only import for SupervisorHTTPServer in coru.supervisor.service while preserving its lazy runtime import.",
+      "components": [
+        {
+          "name": "nlpshim-conversation-test-api",
+          "paths": [
+            "packages/nlpshim/src/nlpshim/conversation_test_api.py"
+          ]
+        },
+        {
+          "name": "coru-supervisor-service",
+          "paths": [
+            "packages/coru/src/coru/supervisor/service.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit through protected publication."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check --select F821 --exclude .worktrees,.governance,standards,generated,node_modules,.venv,venv,build,dist ."
+        ],
+        "evidence": "Zero F821 errors across the repository (2 -> 0)."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m pytest -q packages/coru/tests/test_supervisor.py",
+          "./project/governance-check.sh --no-cache"
+        ],
+        "evidence": "export_trace returns conversationId without UnboundLocalError; supervisor tests and governance check pass."
+      }
+    ]
+  }
+}
