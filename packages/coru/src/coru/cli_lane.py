@@ -14,7 +14,16 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from coru.cli_reexec import repo_root as _repo_root
+def _repo_root() -> Path | None:
+    # Resolve through coru.cli at call time so callers/tests overriding coru.cli._repo_root take effect.
+    cli_mod = sys.modules.get("coru.cli")
+    if cli_mod is not None:
+        fn = getattr(cli_mod, "_repo_root", None)
+        if callable(fn):
+            return fn()
+    from coru.cli_reexec import repo_root
+
+    return repo_root()
 
 VALID_AUTOPILOT_IDES = frozenset(
     {"auto", "vscode", "vscodium", "cursor", "windsurf", "jetbrains", "zed", "antigravity"}
