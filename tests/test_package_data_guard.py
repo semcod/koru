@@ -21,7 +21,20 @@ SRC = ROOT / "src"
 
 # Files under src/ that intentionally do NOT ship in the wheel.
 # Keep justified — an unexplained entry here recreates the incident.
-KNOWN_UNSHIPPED: frozenset[str] = frozenset()
+#
+# src/registry is the policy source and its generated projections (ticket-508).
+# It is not a Python package and no code in src/ loads it: the installed Koru
+# reads src/koru/data/. Listed file by file, so a new file still has to be decided.
+KNOWN_UNSHIPPED: frozenset[str] = frozenset(
+    {
+        "src/registry/generated/ai-tools-registry.json",
+        "src/registry/generated/ai-tools-registry.json.meta.json",
+        "src/registry/generated/ai-tools-registry.toon",
+        "src/registry/generated/koru-interfaces.json",
+        "src/registry/generated/koru-interfaces.json.meta.json",
+        "src/registry/koru.registry.policy",
+    }
+)
 
 # Never data files: caches, bytecode, build metadata, runtime artifacts.
 _IGNORED_SUFFIXES = (".pyc", ".pyo", ".orig", ".rej")
