@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-541",
+  "summary": "Name the registry projections that the wheel does not ship",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-541/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/test_package_data_guard.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "73875998449b2f5afa71bce7c8b8a5d8f3f6da88",
+    "targetBranch": "main",
+    "outcome": "The package data test passes on main and still fails for any new undeclared file.",
+    "nonGoals": [
+      "Ship the registry projections in the wheel.",
+      "Release vdisplay or tillm."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Name the six registry files as not shipped, because nothing in the installed package reads them.",
+      "components": [
+        {
+          "name": "tests",
+          "paths": [
+            "tests/test_package_data_guard.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_package_data_guard.py",
+          "python -m ruff check src tests",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Both guard tests pass, and Ruff and the governance gate report nothing."
+      }
+    ]
+  }
+}
