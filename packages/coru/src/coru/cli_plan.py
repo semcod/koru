@@ -32,6 +32,7 @@ def _import_heuristic_plan_fn():
     repo_root = Path(__file__).resolve().parents[4]
     sibling_src_dirs = (
         repo_root / "packages" / "nlp2coru" / "src",
+        repo_root / "packages" / "nlp2koru" / "src",
         repo_root / "packages" / "dsl2coru" / "src",
         repo_root / "packages" / "dsl2koru" / "src",
     )
