@@ -84,22 +84,49 @@ def _call(base: str, path: str, payload: dict[str, Any] | None = None) -> dict[s
     try:
         request = Request(base + path, data=data, headers={"Content-Type": "application/json"})
         with urlopen(request, timeout=900) as reply:
-            return json.load(reply)
+            response = json.load(reply)
+        if not isinstance(response, dict):
+            raise Unavailable(f"{path}: expected an object")
+        return response
     except (OSError, ValueError) as error:
         raise Unavailable(f"{path}: {error}") from error
 
 
-def _installed(base: str, model: str) -> str:
-    entry = next((item for item in _call(base, "/api/tags")["models"] if item["name"] == model), None)
-    if entry is None:
-        raise Unavailable(f"{model} is not installed")
+def _model_entry(base: str, path: str, model: str) -> dict[str, Any] | None:
+    models = _call(base, path).get("models")
+    if not isinstance(models, list) or not all(isinstance(item, dict) for item in models):
+        raise Unavailable(f"{path}: expected a model list")
+    matches = [item for item in models if model in (item.get("name"), item.get("model"))]
+    if not matches:
+        return None
+    entry = matches[0]
+    if len(matches) != 1 or entry.get("name") != model or entry.get("model") != model:
+        raise Unavailable(f"{path}: cannot confirm the identity of {model}")
     if entry.get("remote_host") or entry.get("remote_model"):
         raise Unavailable(f"{model} runs on a remote service")
-    return entry["digest"]
+    return entry
 
 
-def _loaded(base: str) -> dict[str, int]:
-    return {item["name"]: item.get("size_vram", 0) for item in _call(base, "/api/ps")["models"]}
+def _installed(base: str, model: str) -> str:
+    entry = _model_entry(base, "/api/tags", model)
+    if entry is None:
+        raise Unavailable(f"{model} is not installed")
+    digest = entry.get("digest")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise Unavailable(f"{model} has no valid installed digest")
+    return digest
+
+
+def _check_loaded(base: str, model: str, digest: str) -> None:
+    entry = _model_entry(base, "/api/ps", model)
+    if entry is None or entry.get("digest") != digest:
+        raise Unavailable(f"{model} is not loaded with its installed digest")
+    context = entry.get("context_length")
+    if type(context) is not int or context != OPTIONS["num_ctx"]:
+        raise Unavailable(f"{model} does not have the requested context length")
+    vram = entry.get("size_vram")
+    if type(vram) is not int or vram != 0:
+        raise Unavailable(f"cannot confirm that {model} runs on the CPU only")
 
 
 def harness_digest() -> str:
@@ -109,15 +136,18 @@ def harness_digest() -> str:
 def run(base: str, models: list[str], revision: str) -> dict[str, Any]:
     """Ask every model every case, one after another."""
     digests = {model: _installed(base, model) for model in models}
-    version = _call(base, "/api/version")["version"]
+    version = _call(base, "/api/version").get("version")
+    if not isinstance(version, str) or not version.strip():
+        raise Unavailable("cannot confirm the Ollama version")
     runs = []
     for model in models:
-        warm = model in _loaded(base)
+        warm = _model_entry(base, "/api/ps", model) is not None
         started = time.monotonic()
-        _call(base, "/api/generate", {"model": model, "options": OPTIONS})
+        load = _call(base, "/api/generate", {"model": model, "stream": False, "options": OPTIONS})
         cold = None if warm else round((time.monotonic() - started) * 1000)
-        if _loaded(base).get(model) != 0:
-            raise Unavailable(f"{model} does not run on the CPU only")
+        if load.get("model") != model or load.get("done") is not True or load.get("done_reason") != "load":
+            raise Unavailable(f"cannot confirm the warmup of {model}")
+        _check_loaded(base, model, digests[model])
         for name, (finding, source, _) in CASES.items():
             message = {"role": "user", "content": PROMPT.format(finding=finding, source=source)}
             started = time.monotonic()
@@ -126,6 +156,11 @@ def run(base: str, models: list[str], revision: str) -> dict[str, Any]:
                 "/api/chat",
                 {"model": model, "stream": False, "think": False, "messages": [message], "options": OPTIONS},
             )
+            seconds = round(time.monotonic() - started, 2)
+            if reply.get("model") != model:
+                raise Unavailable(f"cannot confirm that {model} answered")
+            # A reload between cases invalidates the run, including the last answer.
+            _check_loaded(base, model, digests[model])
             runs.append(
                 {
                     "case": name,
@@ -135,7 +170,7 @@ def run(base: str, models: list[str], revision: str) -> dict[str, Any]:
                     "text": reply["message"]["content"],
                     "done": reply.get("done_reason"),
                     "tokens": reply.get("eval_count"),
-                    "seconds": round(time.monotonic() - started, 2),
+                    "seconds": seconds,
                     "cold_ms": cold,
                 }
             )

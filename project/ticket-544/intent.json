@@ -1,0 +1,86 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-544",
+  "summary": "Verify the Ollama warmup and loaded model before local benchmark prompts",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "regression"
+  },
+  "allowedPaths": [
+    "project/ticket-544/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "scripts/local_model_benchmark.py",
+    "tests/test_local_model_benchmark.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "fba52584f3ebdb5bae8843a8ccc7f2900d71c4dd",
+    "targetBranch": "main",
+    "outcome": "The local benchmark refuses ambiguous model identity or missing runtime conditions before sending a case.",
+    "nonGoals": [
+      "Start or use a real model or service.",
+      "Change the answer schema, scorer, routing or independent validation authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use the existing Ollama tags, load reply and process metadata to check identity and placement inside the runner.",
+      "components": [
+        {
+          "name": "benchmark",
+          "paths": [
+            "scripts/local_model_benchmark.py",
+            "tests/test_local_model_benchmark.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket merge through protected publication and keep real comparisons on hold."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": ["python -m pytest -q tests/test_local_model_benchmark.py -k unproven_model"],
+        "evidence": "Missing or inconsistent identity, context or device metadata prevents the first chat."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": ["python -m pytest -q tests/test_local_model_benchmark.py -k ambiguous_or_changed"],
+        "evidence": "Ambiguity or substitution aborts the run before further cases."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python -m pytest -q tests/test_local_model_benchmark.py tests/test_bound_evidence.py tests/test_uribench_routing.py",
+          "python -m ruff check scripts/local_model_benchmark.py tests/test_local_model_benchmark.py",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The synthetic cold and warm runs still pass alongside the benchmark and governance checks."
+      }
+    ]
+  }
+}
