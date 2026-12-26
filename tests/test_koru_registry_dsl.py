@@ -38,7 +38,8 @@ def test_koru_ai_tools_and_interfaces_parity() -> None:
     iface_doc = _verify_projection(gen / "koru-interfaces.json")
 
     tools_src = yaml.safe_load((ROOT / "docs" / "ai-tool-registry-2026.yaml").read_text(encoding="utf-8"))
-    iface_src = yaml.safe_load((ROOT / "docs" / "interfaces" / "koru-interface-registry.yaml").read_text(encoding="utf-8"))
+    iface_path = ROOT / "docs" / "interfaces" / "koru-interface-registry.yaml"
+    iface_src = yaml.safe_load(iface_path.read_text(encoding="utf-8"))
 
     assert sorted(e["id"] for e in tools_doc["entries"]) == sorted(t["id"] for t in tools_src["tools"])
     assert sorted(e["id"] for e in iface_doc["entries"]) == sorted(i["id"] for i in iface_src["interfaces"])
