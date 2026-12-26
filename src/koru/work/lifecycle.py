@@ -10,6 +10,7 @@ from typing import Any
 
 from koru.ci.publication import dispatch_validator_merge
 from koru.ci.runner import run_local_ci
+from koru.git_attribution import KORU_COMMIT_OPTIONS
 from koru.tasks import create_nl_task
 
 _DEFAULT_BASE = "main"
@@ -65,7 +66,7 @@ def _commit_planfile_sync(project: Path, ticket_id: str, message: str) -> str | 
     if diff.returncode == 0:
         return None
     subject = message or f"planfile: bind {ticket_id}"
-    commit = _run_git(project, ["commit", "-m", subject])
+    commit = _run_git(project, [*KORU_COMMIT_OPTIONS, "commit", "-m", subject])
     if commit.returncode != 0:
         detail = (commit.stderr or commit.stdout or "").strip()
         raise RuntimeError(f"planfile commit failed: {detail}")

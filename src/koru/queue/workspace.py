@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
+from koru.git_attribution import KORU_COMMIT_OPTIONS
 from koru.repository_admission import AdmissionClient, AdmissionUnavailable
 
 
@@ -215,7 +216,7 @@ def commit_on_main(
         staged = _git(project, "add", "-A")
     if staged.returncode != 0:
         return False, (staged.stderr or staged.stdout or "").strip()[:300]
-    committed = _git(project, "commit", "--quiet", "-m", message)
+    committed = _git(project, *KORU_COMMIT_OPTIONS, "commit", "--quiet", "-m", message)
     if committed.returncode != 0:
         return False, (committed.stderr or committed.stdout or "").strip()[:300]
     head = _git(project, "rev-parse", "HEAD")
@@ -245,7 +246,7 @@ def commit_worktree(
         staged = _git(worktree, "add", "-A")
     if staged.returncode != 0:
         return False, (staged.stderr or staged.stdout or "").strip()[:300]
-    committed = _git(worktree, "commit", "--quiet", "-m", message)
+    committed = _git(worktree, *KORU_COMMIT_OPTIONS, "commit", "--quiet", "-m", message)
     if committed.returncode != 0:
         return False, (committed.stderr or committed.stdout or "").strip()[:300]
     head = _git(worktree, "rev-parse", "HEAD")

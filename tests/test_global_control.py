@@ -184,6 +184,9 @@ def test_coauthor_hook_shell_respects_killswitch(tmp_path, monkeypatch):
                 "PATH": "/usr/bin:/bin",
                 "HOME": str(tmp_path),
                 "KORU_GLOBAL_CONTROL_DIR": str(env_dir),
+                "GIT_CONFIG_COUNT": "1",
+                "GIT_CONFIG_KEY_0": "koru.agentCommit",
+                "GIT_CONFIG_VALUE_0": "true",
             },
         )
         return msg_file.read_text(encoding="utf-8")
