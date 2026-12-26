@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-546",
+  "summary": "Resolve _repo_root dynamically in coru.cli_lane to fix package-tests",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-546/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/coru/src/coru/cli_lane.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d0a65c3f864308340aa0d2dce5f044f87d63304a",
+    "targetBranch": "main",
+    "outcome": "Resolve _repo_root() through coru.cli at call time in coru.cli_lane so callers and tests overriding coru.cli._repo_root no longer leak live repository .cursor/settings.json state or write outside tmp_path.",
+    "nonGoals": [
+      "Alter default IDE precedence rules or supervisor registry behavior.",
+      "Modify any tests or unrelated submodules."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Replace the import-time alias `from coru.cli_reexec import repo_root as _repo_root` in coru/cli_lane.py with a late-binding helper that consults `sys.modules['coru.cli']._repo_root` when present and falls back to `coru.cli_reexec.repo_root`.",
+      "components": [
+        {
+          "name": "coru-cli",
+          "paths": [
+            "packages/coru/src/coru/cli_lane.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONPATH=.:packages/coru/src .venv/bin/pytest -q packages/coru/tests/test_coru_cli.py",
+          "./project/governance-check.sh",
+          "wellman check"
+        ],
+        "evidence": "All previously failing _repo_root-coupled tests in test_coru_cli.py pass alongside GOV-PASS and wellman check 0 errors."
+      }
+    ]
+  }
+}
