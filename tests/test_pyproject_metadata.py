@@ -28,7 +28,7 @@ def test_base_runtime_dependencies_stay_small() -> None:
         "korullm>=0.1.0,<2.0",
         # Zero-dep shell-client registry/driver; core so `--ide claude` can
         # never silently fall through to an editor lane.
-        "tillm>=0.1.35",
+        "tillm>=0.1.45",
     ]
 
 
@@ -62,8 +62,8 @@ def test_all_extra_matches_union_of_other_extras() -> None:
 def test_vision_extras_install_the_public_screen_observation_owner() -> None:
     optional = _pyproject()["project"]["optional-dependencies"]
 
-    assert "vdisplay>=0.1.58" in optional["vision"]
-    assert "vdisplay>=0.1.58" in optional["observe"]
+    assert "vdisplay>=0.1.59" in optional["vision"]
+    assert "vdisplay>=0.1.59" in optional["observe"]
 
 
 def test_readme_documents_each_installation_extra() -> None:
