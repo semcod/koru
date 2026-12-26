@@ -371,8 +371,18 @@ def _attempt_plugin_self_heal(
     for attempt in range(1, max(1, attempts) + 1):
         if _lane_status_raw(ide, instance) == 0:
             return 0
-        reload_rc = _run_koru_lane(ide, instance, ["replay", f"ide reload-window {ide}"])
-        connect_rc = _run_koru_lane(ide, instance, ["replay", f"ide connect-plugin {instance}"])
+        reload_attempt = _repair_reload_ide(ide, _repo_root())
+        connect_attempt = _repair_connect_plugin(ide)
+        reload_rc = (
+            0
+            if reload_attempt.ok
+            else _run_koru_lane(ide, instance, ["replay", f"ide reload-window {ide}"])
+        )
+        connect_rc = (
+            0
+            if connect_attempt.ok
+            else _run_koru_lane(ide, instance, ["replay", f"ide connect-plugin {instance}"])
+        )
         if reload_rc != 0 and connect_rc != 0:
             continue
         deadline = time.monotonic() + timeout_seconds

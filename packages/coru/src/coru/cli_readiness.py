@@ -172,6 +172,8 @@ def _build_ownership_checks(
     from coru.cli import _status_has_target_plugin, _terminal_host_kind, _terminal_shell_context
     terminal_ide, _terminal_source, terminal_integrated = _terminal_shell_context()
     terminal_kind = _terminal_host_kind()
+    if terminal_integrated and terminal_kind == "system":
+        terminal_kind = "integrated"
     terminal_integrated_for_lane = terminal_integrated
     if terminal_integrated and terminal_ide != ide and _status_has_target_plugin(status, ide=ide, project=root):
         terminal_integrated_for_lane = False
