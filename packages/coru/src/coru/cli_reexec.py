@@ -12,6 +12,13 @@ from collections.abc import Sequence
 from pathlib import Path
 
 
+def _facade(name: str, default):
+    cli = sys.modules.get("coru.cli")
+    if cli is None:
+        return default
+    return getattr(cli, name, default)
+
+
 def repo_root() -> Path | None:
     here = Path(__file__).resolve()
     for parent in here.parents:
@@ -28,7 +35,7 @@ def cwd_repo_root() -> Path | None:
 
 
 def project_repo_root() -> Path | None:
-    return cwd_repo_root() or repo_root()
+    return _facade("_cwd_repo_root", cwd_repo_root)() or _facade("_repo_root", repo_root)()
 
 
 def project_venv_candidates(root: Path) -> list[str]:
@@ -60,20 +67,21 @@ def venv_has_installed_module(venv_python: str, package: str) -> bool:
 
 
 def project_venv_python() -> str | None:
-    root = project_repo_root()
+    root = _facade("_project_repo_root", project_repo_root)()
     if root is None:
         return None
-    candidates = project_venv_candidates(root)
+    candidates = _facade("_project_venv_candidates", project_venv_candidates)(root)
     if not candidates:
         return None
+    has_module = _facade("_venv_has_installed_module", venv_has_installed_module)
     for python in candidates:
-        if venv_has_installed_module(python, "coru"):
+        if has_module(python, "coru"):
             return python
     return candidates[0]
 
 
 def local_module_source_dir(module_name: str) -> Path | None:
-    root = repo_root()
+    root = _facade("_repo_root", repo_root)()
     if root is None:
         return None
     package = module_name.split(".", 1)[0]
@@ -109,7 +117,10 @@ def installed_module_source_dir(module_name: str) -> Path | None:
 
 
 def module_runtime_source_dir(module_name: str) -> Path | None:
-    return local_module_source_dir(module_name) or installed_module_source_dir(module_name)
+    local_dir = _facade("_local_module_source_dir", local_module_source_dir)(module_name)
+    if local_dir is not None:
+        return local_dir
+    return _facade("_installed_module_source_dir", installed_module_source_dir)(module_name)
 
 
 def reexec_already_done() -> bool:
@@ -144,7 +155,7 @@ def reexec_env_and_cmd(
 ) -> tuple[dict[str, str], list[str]] | None:
     target_python = Path(project_python)
     target_venv = target_python.parent.parent.resolve()
-    source_dir = module_runtime_source_dir("coru.cli")
+    source_dir = _facade("_module_runtime_source_dir", module_runtime_source_dir)("coru.cli")
     env = dict(os.environ)
     env["CORU_REEXEC_DONE"] = "1"
     target_bin = target_venv / "bin"
@@ -161,7 +172,7 @@ def reexec_env_and_cmd(
             "raise SystemExit(main(sys.argv[1:]))"
         )
         cmd = [str(target_python), "-c", runner, *list(argv)]
-    elif venv_has_installed_module(str(target_python), "coru"):
+    elif _facade("_venv_has_installed_module", venv_has_installed_module)(str(target_python), "coru"):
         cmd = [str(target_python), "-m", "coru.cli", *list(argv)]
     else:
         return None
@@ -170,12 +181,12 @@ def reexec_env_and_cmd(
 
 def maybe_reexec_into_project_python(argv: Sequence[str]) -> bool:
     """Re-exec coru under repo-local .venv to avoid mixed runtime environments."""
-    if reexec_already_done():
+    if _facade("_reexec_already_done", reexec_already_done)():
         return False
-    project_python = project_venv_python()
-    if not project_python or already_running_in_project_venv(project_python):
+    project_python = _facade("_project_venv_python", project_venv_python)()
+    if not project_python or _facade("_already_running_in_project_venv", already_running_in_project_venv)(project_python):
         return False
-    built = reexec_env_and_cmd(project_python, argv)
+    built = _facade("_reexec_env_and_cmd", reexec_env_and_cmd)(project_python, argv)
     if built is None:
         return False
     env, cmd = built

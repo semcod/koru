@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-547",
+  "summary": "Resolve coru.cli patch targets in cli_reexec helpers",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-547/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/coru/src/coru/cli_reexec.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d0a65c3f864308340aa0d2dce5f044f87d63304a",
+    "targetBranch": "main",
+    "outcome": "Resolve cross-helper calls inside coru.cli_reexec through the coru.cli facade when loaded, matching the refactor contract and stopping monkeypatched reexec tests from calling os.execve on the real repo venv.",
+    "nonGoals": [
+      "No changes to CLI behavior when coru.cli is not monkeypatched.",
+      "No changes to test files or CI workflow files in this ticket."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add a small _facade(name, default) lookup via sys.modules.get('coru.cli') so internal cli_reexec calls honor coru.cli monkeypatches without introducing circular imports.",
+      "components": [
+        {
+          "name": "coru-cli-reexec",
+          "paths": [
+            "packages/coru/src/coru/cli_reexec.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this commit to restore direct module-local calls in cli_reexec.py."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "pytest -o addopts= packages/coru/tests/test_coru_cli.py -k reexec -q",
+          "./project/governance-check.sh --infer-ticket-base --no-cache"
+        ],
+        "evidence": "All reexec tests pass without invoking os.execve on the real pytest process, and governance check passes with 0 errors."
+      }
+    ]
+  }
+}
