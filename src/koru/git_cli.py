@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from koru.git_attribution import install_koru_agent_coauthor_hook
+from koru.git_attribution import KORU_COMMIT_OPTIONS, install_koru_agent_coauthor_hook
 
 
 def _run_git(
@@ -125,7 +125,7 @@ def _action_commit(args: argparse.Namespace) -> int:
     if stage_error is not None:
         return stage_error
 
-    result = _run_git(project, _commit_command(args))
+    result = _run_git(project, [*KORU_COMMIT_OPTIONS, *_commit_command(args)])
     _print_result(result)
     if result.returncode != 0:
         return result.returncode
