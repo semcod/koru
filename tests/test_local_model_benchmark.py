@@ -35,10 +35,14 @@ class _Ollama(BaseHTTPRequestHandler):
         if self.path == "/api/tags":
             state["tags"] += 1
             digest = "b" * 64 if state["changes"] and state["tags"] > 2 else DIGEST
-            models = [{"name": name, "digest": digest, **state["extra"]} for name in ("good", "lazy")]
+            models = [{"name": name, "model": name, "digest": digest, **state["extra"]} for name in ("good", "lazy")]
             self._reply({"models": models})
         elif self.path == "/api/ps":
-            self._reply({"models": [{"name": name, "size_vram": state["vram"]} for name in state["loaded"]]})
+            models = [
+                {"name": name, "model": name, "digest": DIGEST, "size_vram": state["vram"], "context_length": 4096}
+                for name in state["loaded"]
+            ]
+            self._reply({"models": models})
         else:
             self._reply({"version": "test"})
 
@@ -48,7 +52,7 @@ class _Ollama(BaseHTTPRequestHandler):
         state["posts"].append(self.path)
         state["loaded"].add(payload["model"])
         if self.path == "/api/generate":
-            self._reply({"done": True})
+            self._reply({"model": payload["model"], "done": True, "done_reason": "load"})
             return
         prompt = payload["messages"][0]["content"]
         source, accepted = next((case[1], case[2]) for case in bench.CASES.values() if case[1] in prompt)
@@ -164,6 +168,68 @@ def test_remote_and_missing_models_are_refused_before_any_request(ollama) -> Non
         with pytest.raises(bench.Unavailable):
             bench.run(ollama.url, models, REVISION)
     assert ollama.state["posts"] == []
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "field", "value"),
+    [
+        ("tags", "model", "lazy"),
+        ("tags", "digest", None),
+        ("tags", "digest", "z" * 64),
+        ("version", "version", None),
+        ("generate", "model", None),
+        ("generate", "model", "lazy"),
+        ("generate", "done", False),
+        ("generate", "done_reason", "stop"),
+        ("ps", "model", "lazy"),
+        ("ps", "digest", None),
+        ("ps", "digest", "b" * 64),
+        ("ps", "context_length", None),
+        ("ps", "context_length", 8192),
+        ("ps", "size_vram", None),
+        ("ps", "size_vram", False),
+    ],
+)
+def test_unproven_model_stops_before_chat(ollama, monkeypatch, tmp_path, endpoint, field, value) -> None:
+    call = bench._call
+
+    def incomplete(base, path, payload=None):
+        response = call(base, path, payload)
+        if path == f"/api/{endpoint}" and (endpoint != "ps" or response["models"]):
+            entry = response["models"][0] if endpoint in {"tags", "ps"} else response
+            if value is None:
+                del entry[field]
+            else:
+                entry[field] = value
+        return response
+
+    monkeypatch.setattr(bench, "_call", incomplete)
+    monkeypatch.setattr(bench, "_revision", lambda: REVISION)
+    output = tmp_path / "answers.json"
+    assert bench.main(["run", "--url", ollama.url, "--output", str(output), "good"]) == bench.EXIT_UNAVAILABLE
+    assert ollama.state["posts"] == ([] if endpoint in {"tags", "version"} else ["/api/generate"])
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("change", ["duplicate", "reloaded", "substituted"])
+def test_ambiguous_or_changed_process_stops_further_prompts(ollama, monkeypatch, change) -> None:
+    call = bench._call
+
+    def drift(base, path, payload=None):
+        response = call(base, path, payload)
+        if path == "/api/ps" and response["models"]:
+            if change == "duplicate":
+                response["models"] *= 2
+            elif change == "reloaded" and "/api/chat" in ollama.state["posts"]:
+                response["models"][0]["digest"] = "b" * 64
+        elif path == "/api/chat" and change == "substituted":
+            response["model"] = "lazy"
+        return response
+
+    monkeypatch.setattr(bench, "_call", drift)
+    with pytest.raises(bench.Unavailable):
+        bench.run(ollama.url, ["good"], REVISION)
+    assert ollama.state["posts"].count("/api/chat") == (0 if change == "duplicate" else 1)
 
 
 def test_unavailable_server_writes_nothing(tmp_path, monkeypatch, capsys) -> None:
