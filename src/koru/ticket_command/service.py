@@ -6,6 +6,7 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 
+from koru.git_attribution import KORU_COMMIT_OPTIONS
 from koru.ticket_command.execution import propose_and_apply, snapshot, verify
 from koru.ticket_command.profile import command, git, load_profile, no_symlinks, parse_issue
 from koru.ticket_command.publication import publish
@@ -243,7 +244,8 @@ def _commit_ticket_step(profile: dict, profiles: Path, state: dict, path: Path, 
     if snapshot(workspace) != state["applied_snapshot"]:
         raise RuntimeError("files changed while staging; preserve the index for reconciliation")
     git(workspace, "diff", "--cached", "--check")
-    git(workspace, "commit", "-m", f"fix: address GitHub issue {profile['number']} ({state['ticket']})")
+    subject = f"fix: address GitHub issue {profile['number']} ({state['ticket']})"
+    git(workspace, *KORU_COMMIT_OPTIONS, "commit", "-m", subject)
     state.update(state="committed", head=git(workspace, "rev-parse", "HEAD"))
     _save(path, state)
 

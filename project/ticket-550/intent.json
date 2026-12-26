@@ -1,0 +1,105 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-550",
+  "summary": "Credit Koru only on commits made by Koru",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-550/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/git_attribution.py",
+    "src/koru/git_cli.py",
+    "src/koru/queue/workspace.py",
+    "src/koru/ticket_command/service.py",
+    "src/koru/work/lifecycle.py",
+    "tests/test_git_attribution.py",
+    "tests/test_global_control.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "5636d70351bc43ebe7b5f6d8d485f77e2d48d130",
+    "targetBranch": "main",
+    "outcome": "The prepare-commit-msg hook credits Koru as co-author only on commits that Koru makes; commits by people and other agents stay unchanged.",
+    "nonGoals": [
+      "Rewriting existing history.",
+      "Updating the pinned Koru runtime used by the lanes."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 7,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Koru passes git -c koru.agentCommit=true on its own commits; the hook appends the trailer only when Git reports that option.",
+      "components": [
+        {
+          "name": "git-attribution",
+          "paths": [
+            "src/koru/git_attribution.py",
+            "src/koru/git_cli.py",
+            "src/koru/queue/workspace.py",
+            "src/koru/ticket_command/service.py",
+            "src/koru/work/lifecycle.py",
+            "tests/test_git_attribution.py",
+            "tests/test_global_control.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this commit; the next Koru start reinstalls the previous hook."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest tests/test_git_attribution.py tests/test_global_control.py tests/test_git_cli.py -q"
+        ],
+        "evidence": "Koru's commit has one co-author line."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest tests/test_git_attribution.py tests/test_global_control.py tests/test_git_cli.py -q"
+        ],
+        "evidence": "A plain git commit keeps its message."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python -m pytest tests/test_git_attribution.py tests/test_global_control.py tests/test_git_cli.py -q"
+        ],
+        "evidence": "The old block is replaced and foreign lines stay."
+      },
+      {
+        "criterion": "AC-04",
+        "commands": [
+          "python -m pytest tests/test_git_attribution.py tests/test_global_control.py tests/test_git_cli.py -q"
+        ],
+        "evidence": "The hook contains '# koru-coauthor-installer: v2'."
+      }
+    ]
+  }
+}

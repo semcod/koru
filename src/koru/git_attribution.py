@@ -14,6 +14,11 @@ KORU_AGENT_EMAIL = "agent@coru.dev"
 KORU_AGENT_COAUTHOR = f"{KORU_AGENT_NAME} <{KORU_AGENT_EMAIL}>"
 KORU_AGENT_COAUTHOR_TRAILER = f"Co-authored-by: {KORU_AGENT_COAUTHOR}"
 
+# Git options that mark one commit as made by koru. Git hands them to its hooks,
+# so ``git *KORU_COMMIT_OPTIONS commit`` is credited and any other commit is not.
+_COMMIT_MARKER = "koru.agentCommit"
+KORU_COMMIT_OPTIONS = ("-c", f"{_COMMIT_MARKER}=true")
+
 _HOOK_START = "# >>> koru-agent-coauthor >>>"
 _HOOK_END = "# <<< koru-agent-coauthor <<<"
 
@@ -51,14 +56,16 @@ def _git_dir(project: Path) -> Path | None:
 
 def _managed_block() -> str:
     return f"""{_HOOK_START}
-# Keep human or IDE commits attributed to the person making the commit, while
-# crediting koru as the assisting agent on GitHub.
+# koru-coauthor-installer: v2
+# Credit koru as co-author only on commits that koru itself makes. Commits made
+# by people or other agents in the same repository are left as they are.
 # Respects the global kill-switch (`koru off` / KORU_GLOBAL_DISABLE=1).
 koru_ctl_dir="${{KORU_GLOBAL_CONTROL_DIR:-${{XDG_CONFIG_HOME:-$HOME/.config}}/koru}}"
 case "${{KORU_GLOBAL_DISABLE:-}}" in 1|true|yes|on|y) koru_disabled=1;; *) koru_disabled=0;; esac
 [ -e "$koru_ctl_dir/killswitch" ] && koru_disabled=1
 koru_msg_file="$1"
-if [ "$koru_disabled" = 0 ] && [ -n "$koru_msg_file" ] && [ -f "$koru_msg_file" ]; then
+koru_commit="$(git config --type=bool --get {_COMMIT_MARKER} 2>/dev/null)"
+if [ "$koru_commit" = true ] && [ "$koru_disabled" = 0 ] && [ -n "$koru_msg_file" ] && [ -f "$koru_msg_file" ]; then
   if ! grep -Fqx "{KORU_AGENT_COAUTHOR_TRAILER}" "$koru_msg_file"; then
     printf '\\n{KORU_AGENT_COAUTHOR_TRAILER}\\n' >> "$koru_msg_file"
   fi
@@ -97,7 +104,8 @@ def install_koru_agent_coauthor_hook(
     """Install a repo-local prepare-commit-msg hook that adds koru co-authorship.
 
     The hook preserves the user's normal Git author and appends a standard
-    GitHub co-author trailer. It is intentionally repo-local and opt-out via
+    GitHub co-author trailer to commits made with ``KORU_COMMIT_OPTIONS``; other
+    commits stay unchanged. It is intentionally repo-local and opt-out via
     ``KORU_AGENT_COAUTHOR=0``.
     """
     if _env_disabled("KORU_AGENT_COAUTHOR"):
@@ -151,5 +159,6 @@ __all__ = [
     "CoauthorHookResult",
     "KORU_AGENT_COAUTHOR",
     "KORU_AGENT_COAUTHOR_TRAILER",
+    "KORU_COMMIT_OPTIONS",
     "install_koru_agent_coauthor_hook",
 ]
