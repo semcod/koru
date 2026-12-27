@@ -205,6 +205,31 @@ def count_todo_markers_in_project(
     return counts
 
 
+def drop_git_ignored(project: Path, counts: Counter[str]) -> Counter[str]:
+    """Leave out files that Git ignores: nobody can deliver a change to them.
+
+    Backups and copied environments inside a project otherwise produce one
+    ticket per file. Without a usable Git answer the counts stay as they are.
+    """
+    if not counts:
+        return counts
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(project), "check-ignore", "-z", "--stdin"],
+            input="\0".join(counts) + "\0",
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return counts
+    if result.returncode != 0:  # 1: nothing is ignored; 128: not a repository
+        return counts
+    ignored = set(result.stdout.split("\0"))
+    return Counter({path: n for path, n in counts.items() if path not in ignored})
+
+
 def scan_todo_markers(
     project: Path,
     *,
@@ -221,6 +246,7 @@ def scan_todo_markers(
         min_per_file=min_per_file,
         max_files_walked=max_files_walked,
     )
+    counts = drop_git_ignored(project, counts)
     return [
         Suggestion(
             signal="todo_markers",
