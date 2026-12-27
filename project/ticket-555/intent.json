@@ -1,0 +1,72 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-555",
+  "summary": "Add the independent review to the local model benchmark",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-555/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/analysis/local-model-lint-benchmark-2026-12-25.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f614bac125d895476d5a8883b67466f21e394df6",
+    "targetBranch": "main",
+    "outcome": "The benchmark report states the result of an independent review and its one disagreement.",
+    "nonGoals": [
+      "Change the scorer or the default model.",
+      "Change the verdicts of the first report."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add the review to the existing analysis document and keep its raw files in the ignored recovery folder.",
+      "components": [
+        {
+          "name": "docs",
+          "paths": [
+            "docs/analysis/local-model-lint-benchmark-2026-12-25.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The document names the reviewer, both results, the disagreement and the limits of the independence."
+      }
+    ]
+  }
+}

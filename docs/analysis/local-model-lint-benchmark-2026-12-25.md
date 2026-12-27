@@ -3,13 +3,13 @@
   "schema": "wellmanifest.docs/document/v1",
   "id": "local-model-lint-benchmark-2026-12-25",
   "kind": "analysis",
-  "version": 1,
+  "version": 2,
   "title": "First bound benchmark of two local models on lint repairs",
   "status": "proposed",
   "owner": "semcod/koru",
   "scope": "repository",
   "created": "2026-12-25",
-  "updated": "2026-12-26",
+  "updated": "2026-12-27",
   "review_after": "2027-03-25",
   "source_revision": "d55479dadd852846fc1db996d9a3565381501861",
   "affected_repositories": ["semcod/koru"],
@@ -88,6 +88,31 @@ folder `.subactor/recovery/bench-adopt-01-20261225/round3`. They are not public.
 - For the unused variable, `qwen3.5:4b` silenced the finding with `_ = count`. Ruff
   reports nothing, but the repair was not accepted.
 
+### Independent review, 2026-12-27
+
+Another agent from another provider (Codex CLI 0.180.0, model `gpt-6.3-astra`) wrote its
+own scorer. It got the raw answers and the cases, but not the first scorer, the accepted
+repairs or any verdict. Its scorer accepted none of the six wrong answers it invented.
+
+| Model | This report | Independent review |
+| --- | --- | --- |
+| `qwen3.5:4b` | 3 of 6 | 4 of 6 |
+| `qwen3:4b` | 4 of 6 | 4 of 6 |
+
+- Both agree on 11 of 12 answers, including every pass in this report.
+- They differ on the unused import that `qwen3.5:4b` commented out. The reviewer accepts
+  it because Ruff is clean and nothing else changed. This report does not, because the dead
+  line stays. With the reviewer's rule Koru would have proof for `qwen3.5:4b` in that case.
+
+| Review file | SHA-256 |
+| --- | --- |
+| `TASK.md` | `9f61bacc7b9c5dc8ab5f9f0fc63440ea708f336d22a2b0138b77f70639411ce6` |
+| `scorer.py` | `efa1405a2e6b9284fe6a8feb9683eac70c53988c47e5601ddf3320f65e5e140e` |
+| `verdicts.json` | `d6fdba171768c51ab43a40d33fdb1150a4a21e6ae0548c643a8225a1f12ff034` |
+
+The files are in the ignored folder
+`.subactor/recovery/bench-adopt-01-20261225/independent-review-20261227/codex`.
+
 <!-- docs:section hypotheses -->
 ## Hypotheses
 
@@ -104,7 +129,10 @@ quality. More cases and repeated runs would have to confirm either point.
 - After the second round the scorer was changed to ignore text before `</think>`. All four
   passes of `qwen3:4b` depend on that change; without it that model scores 0 of 6. The
   result of `qwen3.5:4b` is the same either way.
-- The scorer is separate from the runner, but the same agent wrote both.
+- The same agent wrote the runner and the first scorer. The independent review covers the
+  verdicts, not the runner or the measured times. That agent also wrote the reviewer's
+  task, which said that text before `</think>` is not part of the answer and that a file
+  without a code fence is allowed.
 - Other work was running on the computer, so the times are approximate. The model load
   time is not included in them. A repeated run of `qwen3.5:4b` on 2026-12-26 gave the
   same verdicts but took 12 to 62 s per case.
