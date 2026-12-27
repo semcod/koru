@@ -1,0 +1,81 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-554",
+  "summary": "Do not create TODO tickets for files that Git ignores",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "regression"
+  },
+  "allowedPaths": [
+    "project/ticket-554/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/scan_todo.py",
+    "tests/test_scan_todo_ignored.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "c078dad5b3c46787b2f33a23df52fac654a8bc6f",
+    "targetBranch": "main",
+    "outcome": "koru scan no longer suggests TODO cleanup tickets for files that Git ignores.",
+    "nonGoals": [
+      "Closing tickets created by earlier scans.",
+      "Changing how many files the scan walks."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Filter the scan result once through git check-ignore, for both the Python and the Rust engine.",
+      "components": [
+        {
+          "name": "scan-todo",
+          "paths": [
+            "src/koru/scan_todo.py",
+            "tests/test_scan_todo_ignored.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest tests/test_scan_todo_ignored.py tests/test_scan_todo.py -q"
+        ],
+        "evidence": "Ignored files yield no suggestion."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest tests/test_scan_todo_ignored.py tests/test_scan_todo.py -q"
+        ],
+        "evidence": "Without Git the result is unchanged."
+      }
+    ]
+  }
+}
