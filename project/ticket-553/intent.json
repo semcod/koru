@@ -1,0 +1,81 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-553",
+  "summary": "Remove an unchanged staging worktree that holds a seeded ignored file",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "regression"
+  },
+  "allowedPaths": [
+    "project/ticket-553/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/queue/workspace.py",
+    "tests/test_queue_workspace_retention.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "c078dad5b3c46787b2f33a23df52fac654a8bc6f",
+    "targetBranch": "main",
+    "outcome": "An unchanged staging worktree is removed even when Koru seeded it with a file that Git ignores.",
+    "nonGoals": [
+      "Removing worktrees left by earlier runs.",
+      "Changing what happens to seeded tracked or untracked files."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Fingerprint the seeded files and skip ignored ones whose content is unchanged in the existing emptiness check.",
+      "components": [
+        {
+          "name": "queue-workspace",
+          "paths": [
+            "src/koru/queue/workspace.py",
+            "tests/test_queue_workspace_retention.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest tests/test_queue_workspace_retention.py -q"
+        ],
+        "evidence": "The tree with an unchanged ignored seed is gone."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m pytest tests/test_queue_workspace_retention.py -q"
+        ],
+        "evidence": "A changed seed or any other ignored output keeps the tree."
+      }
+    ]
+  }
+}
