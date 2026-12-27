@@ -593,17 +593,25 @@ def require_unmanaged_patch_workspace(project: Path) -> None:
         )
 
 
-def _remove_unchanged_staging(project: Path, path: Path, head: str, git_dir: str) -> None:
-    """Remove only this invocation's unchanged, detached and empty staging tree."""
+def _remove_unchanged_staging(
+    project: Path, path: Path, head: str, git_dir: str, seeds: dict[str, FileFingerprint],
+) -> None:
+    """Remove only this invocation's unchanged, detached and empty staging tree.
+
+    A seeded file that Git ignores is this invocation's own copy. While it still
+    has its seeded content it is not a result and does not keep the tree.
+    """
     if not head or not git_dir or not path.is_dir() or _git_overrides() or path.resolve() != path.absolute():
         return
     current_dir = _git(path, "rev-parse", "--absolute-git-dir")
     current_head = _git(path, "rev-parse", "HEAD")
     branch = _git(path, "symbolic-ref", "--quiet", "HEAD")
     status = _git(path, "status", "--porcelain=v1", "--untracked-files=all", "--ignored")
+    current_seeds = fingerprint_files(path, tuple(seeds))
+    own_copies = {f"!! {rel}" for rel, seeded in seeds.items() if current_seeds.get(rel) == seeded}
     non_koru_lines = [
         ln for ln in (status.stdout or "").splitlines()
-        if ln.strip() and not ln[3:].startswith(".koru/")
+        if ln.strip() and not ln[3:].startswith(".koru/") and ln not in own_copies
     ]
     if (
         current_dir.returncode != 0
@@ -654,6 +662,7 @@ def staging_worktree(project: Path, seed_files: tuple[str, ...]) -> Iterator[Pat
     head = _git(path, "rev-parse", "HEAD").stdout.strip()
     git_dir = _git(path, "rev-parse", "--absolute-git-dir").stdout.strip()
     completed = False
+    seeded: list[str] = []
     try:
         for rel in seed_files:
             source = project / rel
@@ -662,12 +671,14 @@ def staging_worktree(project: Path, seed_files: tuple[str, ...]) -> Iterator[Pat
             destination = path / rel
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination)
+            seeded.append(rel)
+        seeds = fingerprint_files(path, tuple(seeded))
         yield path
         completed = True
     finally:
         if completed:
             try:
-                _remove_unchanged_staging(project, path, head, git_dir)
+                _remove_unchanged_staging(project, path, head, git_dir, seeds)
             except OSError:
                 # Another owner can remove or move the tree during observation.
                 # Cleanup must not turn verified execution into an exception.

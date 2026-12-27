@@ -62,6 +62,23 @@ def test_ignored_output_alone_survives(repo: Path) -> None:
     assert (staged / "verify.log").read_bytes() == b"retain\x00raw output"
 
 
+@pytest.mark.parametrize("change", ["none", "seed", "other"])
+def test_seeded_ignored_file_keeps_staging_only_with_a_result(repo: Path, change: str) -> None:
+    _repolab.commit_file(repo, ".gitignore", "backups/\n")
+    seed = "backups/run/tool.py"
+    (repo / seed).parent.mkdir(parents=True)
+    (repo / seed).write_text("copy\n")
+    with staging_worktree(repo, (seed,)) as staged:
+        assert staged is not None
+        assert (staged / seed).read_text() == "copy\n"
+        if change == "seed":
+            (staged / seed).write_text("repair\n")
+        elif change == "other":
+            (staged / "backups/run/verify.log").write_text("evidence\n")
+    assert staged.exists() is (change != "none")
+    assert (repo / seed).read_text() == "copy\n"
+
+
 @pytest.mark.parametrize("failure", [RuntimeError, KeyboardInterrupt])
 def test_interrupted_dirty_staging_is_not_removed(repo: Path, failure: type[BaseException]) -> None:
     with pytest.raises(failure):
