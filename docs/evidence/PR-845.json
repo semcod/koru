@@ -1,0 +1,43 @@
+{
+  "schema": "wellmanifest.urg/criterion-evidence-record/v1alpha1",
+  "task_ref": "semcod/koru/bench-adopt-01",
+  "repository": "semcod/koru",
+  "pr_number": 845,
+  "pr_url": "https://github.com/semcod/koru/pull/845",
+  "head_sha": "b1273453fafd568741a99ab220f62719f0386cef",
+  "merge_commit": "233b6f16b3d908d02e99560d67bf525bdfda08ff",
+  "review_id": "PRR_kwDOSZW83c8AAAABhJ2VVA",
+  "fixture_files": {
+    "docs/analysis/local-model-lint-benchmark-2026-12-25.md": "a3f4f530f03a5d72d534bfea5397e0e9fbb20ccabbefff54826e19a36ca96406"
+  },
+  "evidence_records": [
+    {
+      "criterion_id": "semcod/koru/bench-adopt-01#history-1:9cfc09f0eec80c36",
+      "criterion_version": 1,
+      "criterion_sha256": "9cfc09f0eec80c36bc53b1918c43eda51f100255641aa9a5304e6f8814dcc3ed",
+      "inventory": "development/walidacja/r618/criterion-inventory.json",
+      "source": "github.com/semcod/koru/pull/845@233b6f16b3d908d02e99560d67bf525bdfda08ff",
+      "observed_at": "2026-12-27T07:23:53Z",
+      "review_id": "PRR_kwDOSZW83c8AAAABhJ2VVA",
+      "actor": "tom-sapletta-com",
+      "verifier_actor": "app/ifuri-validator-agent",
+      "authority": false,
+      "acceptance_granted": false,
+      "production_gate": "HOLD"
+    },
+    {
+      "criterion_id": "semcod/koru/bench-adopt-01#r61-model-identity:1848783f6d89bf69",
+      "criterion_version": 1,
+      "criterion_sha256": "1848783f6d89bf69a616544a48101ddeb3ae62f4af8b9b0001184cec0671e735",
+      "inventory": "development/walidacja/r618/criterion-inventory.json",
+      "source": "github.com/semcod/koru/pull/845@233b6f16b3d908d02e99560d67bf525bdfda08ff",
+      "observed_at": "2026-12-27T07:23:53Z",
+      "review_id": "PRR_kwDOSZW83c8AAAABhJ2VVA",
+      "actor": "tom-sapletta-com",
+      "verifier_actor": "app/ifuri-validator-agent",
+      "authority": false,
+      "acceptance_granted": false,
+      "production_gate": "HOLD"
+    }
+  ]
+}
