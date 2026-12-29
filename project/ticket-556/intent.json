@@ -20,5 +20,53 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "233b6f16b3d908d02e99560d67bf525bdfda08ff",
+    "targetBranch": "main",
+    "outcome": "Publish read-only versioned criterion evidence PR-845.json for semcod/koru/bench-adopt-01.",
+    "nonGoals": [
+      "Change runtime code, scorer, or model defaults.",
+      "Grant execution authority or formal criterion acceptance."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add docs/evidence/PR-845.json pinned to exact merge-commit blob SHA-256 of PR #845.",
+      "components": [
+        {
+          "name": "docs-evidence",
+          "paths": [
+            "docs/evidence/PR-845.json"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "PR-845.json pins exact merge-commit blob SHA-256 with authority=false, acceptance_granted=false, production_gate=HOLD."
+      }
+    ]
+  }
 }
