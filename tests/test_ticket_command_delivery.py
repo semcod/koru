@@ -214,3 +214,29 @@ def test_created_pull_request_binding_uses_the_raw_listing(tmp_path, monkeypatch
     }
     with pytest.raises(ValueError, match="does not bind the verified head"):
         publish(profile, {"workspace": str(tmp_path), "head": head, "ticket": "ticket-002"}, tmp_path)
+
+
+@pytest.mark.parametrize("remote_state", ["MERGED", "OPEN", "CLOSED"])
+def test_resume_never_recreates_a_branch_or_replaces_a_newer_head(tmp_path, monkeypatch, remote_state):
+    import koru.ticket_command.publication as module
+
+    head = "b" * 40
+
+    def git(root, *args):
+        assert args[0] in {"rev-parse", "branch"}
+        return "ticket/002-fix" if args[0] == "branch" else head
+
+    pull = {
+        "number": 7, "state": remote_state, "url": "https://github.com/a/b/pull/7",
+        "headRefOid": "c" * 40 if remote_state == "OPEN" else head, "mergeCommit": {"oid": "d" * 40},
+    }
+    monkeypatch.setattr(module, "git", git)
+    monkeypatch.setattr(module, "_listed_pulls", lambda *args: [pull])
+    monkeypatch.setattr(module, "_observed_pull", lambda *args: pull)
+    profile = {"delivery": "validator", "repository": "a/b"}
+    state = {"workspace": str(tmp_path), "head": head, "ticket": "ticket-002"}
+    if remote_state == "MERGED":
+        assert publish(profile, state, tmp_path)["merge_commit"] == "d" * 40
+    else:
+        with pytest.raises(ValueError, match="different head|history"):
+            publish(profile, state, tmp_path)

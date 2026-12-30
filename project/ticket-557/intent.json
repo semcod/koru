@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-557",
+  "summary": "Resume verified pull requests without repushing merged branches",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-557/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/ticket_command/publication.py",
+    "tests/test_ticket_command_delivery.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "fce319d075d87196e0e12a3f2504dfe2310654a0",
+    "targetBranch": "main",
+    "outcome": "Consult existing PR identity before pushing a verified branch again. Stop on ambiguous or divergent remote state.",
+    "nonGoals": [
+      "Changing publication authority or production services."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Consult existing PR identity before pushing a verified branch again. Stop on ambiguous or divergent remote state.",
+      "components": [
+        {
+          "name": "publication-observation",
+          "paths": [
+            "src/koru/ticket_command/publication.py",
+            "tests/test_ticket_command_delivery.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the isolated change and rerun the previous tests."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh",
+          "python -m pytest tests/test_ticket_command_delivery.py"
+        ],
+        "evidence": "project/ticket-557/README.md"
+      }
+    ]
+  }
+}
