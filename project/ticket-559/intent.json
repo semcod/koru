@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-559",
+  "summary": "Split the edit block fallback of the diff repair",
+  "workstream": "application",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-559/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/queue/diff_repair.py",
+    "tests/test_diff_repair_and_refactor.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ebf87d4c83d8638ca4fd6f8bebb48b2ffa71f4ec",
+    "targetBranch": "main",
+    "outcome": "The edit block fallback of the diff repair is split into small functions and returns the same results.",
+    "nonGoals": [
+      "Change how diffs are repaired",
+      "Split the other long functions of the module"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Split a hunk into edit blocks first, then replace or insert each block with its own small function.",
+      "components": [
+        {
+          "name": "diff-repair",
+          "paths": [
+            "src/koru/queue/diff_repair.py",
+            "tests/test_diff_repair_and_refactor.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_diff_repair_and_refactor.py"
+        ],
+        "evidence": "The function keeps its results and every function it was split into has a complexity of at most 8."
+      }
+    ]
+  }
+}

@@ -16,8 +16,10 @@ from __future__ import annotations
 import difflib
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from itertools import takewhile
 from pathlib import Path
+from typing import NamedTuple
 
 _FENCE_RE = re.compile(
     r"```[a-zA-Z0-9_-]*\s*\n(?P<body>.*?)(?:\n```|\Z)",
@@ -413,6 +415,144 @@ def _find_top_level_constant_insert_pos(working: list[str]) -> int:
     return last_import_end
 
 
+class _EditBlock(NamedTuple):
+    """Adjacent removed and added lines of a hunk, with the context around them."""
+
+    before: list[str]
+    removed: list[str]
+    added: list[str]
+    after: list[str]
+
+
+def _split_edit_blocks(template: list[tuple[str, str]]) -> Iterator[_EditBlock]:
+    """Yield the edit blocks of a hunk; ``after`` holds at most three context lines."""
+    before: list[str] = []
+    i = 0
+    while i < len(template):
+        kind, text = template[i]
+        if kind == " ":
+            before.append(text)
+            i += 1
+            continue
+        start = i
+        while i < len(template) and template[i][0] in ("-", "+"):
+            i += 1
+        edits = template[start:i]
+        after = [line for _, line in takewhile(lambda item: item[0] == " ", template[i : i + 3])]
+        yield _EditBlock(
+            before,
+            [line for mark, line in edits if mark == "-"],
+            [line for mark, line in edits if mark == "+"],
+            after,
+        )
+        before = []
+
+
+def _nearest_position(positions: Iterable[int], expected_start: int, working: list[str]) -> int | None:
+    """Return the first position closest to *expected_start*, unless all are far away."""
+    nearest = min(positions, key=lambda pos: abs(pos - expected_start), default=None)
+    if nearest is None or abs(nearest - expected_start) >= len(working) + 1000:
+        return None
+    return nearest
+
+
+def _positions_of(working: list[str], text: str) -> list[int]:
+    """Return the lines equal to *text* when surrounding whitespace is ignored."""
+    return [pos for pos, line in enumerate(working) if line.strip() == text.strip()]
+
+
+def _block_positions(working: list[str], block: list[str]) -> list[int]:
+    """Return where *block* occurs in *working* when surrounding whitespace is ignored."""
+    wanted = [line.strip() for line in block]
+    stripped = [line.strip() for line in working]
+    size = len(wanted)
+    return [pos for pos in range(len(stripped) - size + 1) if stripped[pos : pos + size] == wanted]
+
+
+def _context_hits(working: list[str], start: int, block: _EditBlock) -> int:
+    """Score the context of a candidate position; adjacent lines count double."""
+    end = start + len(block.removed)
+    neighbours = (
+        (start - 1, block.before[-1:], 2),
+        (start - 2, block.before[-2:-1], 1),
+        (end, block.after[:1], 2),
+        (end + 1, block.after[1:2], 1),
+    )
+    return sum(
+        weight
+        for pos, expected, weight in neighbours
+        if expected and 0 <= pos < len(working) and working[pos].strip() == expected[0].strip()
+    )
+
+
+def _replace_contiguous(working: list[str], block: _EditBlock, expected_start: int) -> int | None:
+    """Replace the removed lines where context, exact text and distance fit best."""
+    size = len(block.removed)
+
+    def score(pos: int) -> tuple[int, int]:
+        exact = int(working[pos : pos + size] == block.removed)
+        return _context_hits(working, pos, block) * 2 + exact, -abs(pos - expected_start)
+
+    best = max(_block_positions(working, block.removed), key=score, default=None)
+    if best is None:
+        return None
+    working[best : best + size] = block.added
+    return best + len(block.added)
+
+
+def _replace_line_by_line(working: list[str], block: _EditBlock, expected_start: int) -> int | None:
+    """Replace removed lines one by one when they are not adjacent in the file."""
+    changed = False
+    for old, new in zip(block.removed, block.added, strict=True):
+        if not old.strip():
+            continue
+        pos = _nearest_position(_positions_of(working, old), expected_start, working)
+        if pos is not None:
+            working[pos] = new
+            expected_start = pos + 1
+            changed = True
+    return expected_start if changed else None
+
+
+def _apply_replacement(working: list[str], block: _EditBlock, expected_start: int) -> int | None:
+    replaced = _replace_contiguous(working, block, expected_start)
+    if replaced is not None:
+        return replaced
+    if len(block.removed) == len(block.added) > 1:
+        return _replace_line_by_line(working, block, expected_start)
+    # A duplicate hunk: nothing to remove any more and every added line is present.
+    added = {line.strip() for line in block.added if line.strip()}
+    if added and added <= {line.strip() for line in working}:
+        return expected_start
+    return None
+
+
+def _insert_position(working: list[str], block: _EditBlock, expected_start: int) -> int | None:
+    """Find where to insert: after the context before, else before the context after."""
+    anchors = [idx for idx, line in enumerate(block.before) if line.strip()]
+    if anchors:
+        offset = len(block.before) - anchors[-1]
+        after_anchor = (min(len(working), pos + offset) for pos in _positions_of(working, block.before[anchors[-1]]))
+        position = _nearest_position(after_anchor, expected_start, working)
+        if position is not None:
+            return position
+    if block.after and block.after[0].strip():
+        position = _nearest_position(_positions_of(working, block.after[0]), expected_start, working)
+        if position is not None:
+            return position
+    return _find_top_level_constant_insert_pos(working) if expected_start <= 30 else None
+
+
+def _apply_insertion(working: list[str], block: _EditBlock, expected_start: int) -> int | None:
+    if _block_positions(working, block.added):
+        return expected_start  # already present
+    position = _insert_position(working, block, expected_start)
+    if position is None:
+        return None
+    working[position:position] = block.added
+    return position + len(block.added)
+
+
 def _apply_edit_subblocks_fallback(
     working: list[str],
     new_chunk_template: list[tuple[str, str]],
@@ -421,141 +561,12 @@ def _apply_edit_subblocks_fallback(
     """Decompose a hunk whose full context failed to match into atomic (-/+) edit blocks
     and apply each one against *working* using nearest-context or unique-line anchoring."""
     changed_any = False
-    i = 0
-    n_tpl = len(new_chunk_template)
-    pre_ctx: list[str] = []
-
-    while i < n_tpl:
-        kind, text = new_chunk_template[i]
-        if kind == " ":
-            pre_ctx.append(text)
-            i += 1
-            continue
-
-        removed: list[str] = []
-        added: list[str] = []
-        while i < n_tpl and new_chunk_template[i][0] in ("-", "+"):
-            k, t = new_chunk_template[i]
-            if k == "-":
-                removed.append(t)
-            else:
-                added.append(t)
-            i += 1
-
-        post_ctx: list[str] = []
-        j = i
-        while j < n_tpl and new_chunk_template[j][0] == " " and len(post_ctx) < 3:
-            post_ctx.append(new_chunk_template[j][1])
-            j += 1
-
-        if removed:
-            rem_n = len(removed)
-            rem_strip = [r.strip() for r in removed]
-            best_idx: int | None = None
-            best_score: tuple[int, int] = (-1, -(len(working) + 1000))
-
-            for cand in range(len(working) - rem_n + 1):
-                if [w.strip() for w in working[cand : cand + rem_n]] == rem_strip:
-                    ctx_hits = 0
-                    if pre_ctx and cand >= 1 and working[cand - 1].strip() == pre_ctx[-1].strip():
-                        ctx_hits += 2
-                    if len(pre_ctx) >= 2 and cand >= 2 and working[cand - 2].strip() == pre_ctx[-2].strip():
-                        ctx_hits += 1
-                    if (
-                        post_ctx
-                        and cand + rem_n < len(working)
-                        and working[cand + rem_n].strip() == post_ctx[0].strip()
-                    ):
-                        ctx_hits += 2
-                    if (
-                        len(post_ctx) >= 2
-                        and cand + rem_n + 1 < len(working)
-                        and working[cand + rem_n + 1].strip() == post_ctx[1].strip()
-                    ):
-                        ctx_hits += 1
-                    exact_bonus = 1 if working[cand : cand + rem_n] == removed else 0
-                    score = (ctx_hits * 2 + exact_bonus, -abs(cand - expected_start))
-                    if score > best_score:
-                        best_score = score
-                        best_idx = cand
-
-            if best_idx is not None:
-                working[best_idx : best_idx + rem_n] = added
-                expected_start = best_idx + len(added)
-                changed_any = True
-            elif len(removed) == len(added) and len(removed) > 1:
-                # Non-contiguous removed lines bundled into one block: apply line by line
-                for r_line, a_line in zip(removed, added, strict=False):
-                    r_s = r_line.strip()
-                    if not r_s:
-                        continue
-                    line_idx: int | None = None
-                    best_dist = len(working) + 1000
-                    for cand, w_line in enumerate(working):
-                        if w_line.strip() == r_s:
-                            dist = abs(cand - expected_start)
-                            if dist < best_dist:
-                                best_dist = dist
-                                line_idx = cand
-                    if line_idx is not None:
-                        working[line_idx] = a_line
-                        expected_start = line_idx + 1
-                        changed_any = True
-            else:
-                # Check if added lines are already present (duplicate hunk)
-                add_strip = [a.strip() for a in added if a.strip()]
-                if add_strip:
-                    w_strips = {w.strip() for w in working}
-                    if all(a_s in w_strips for a_s in add_strip):
-                        changed_any = True
-        elif added:
-            # Pure addition block
-            add_n = len(added)
-            add_strip = [a.strip() for a in added]
-            already_present = any(
-                [w.strip() for w in working[cand : cand + add_n]] == add_strip
-                for cand in range(max(0, len(working) - add_n + 1))
-            )
-            if already_present:
-                changed_any = True
-            else:
-                ins_pos: int | None = None
-                if pre_ctx:
-                    non_empty = [
-                        (idx, line.strip())
-                        for idx, line in enumerate(pre_ctx)
-                        if line.strip()
-                    ]
-                    if non_empty:
-                        last_idx, anchor = non_empty[-1]
-                        trailing_blanks = len(pre_ctx) - 1 - last_idx
-                        best_dist = len(working) + 1000
-                        for cand, w_line in enumerate(working):
-                            if w_line.strip() == anchor:
-                                target_pos = min(len(working), cand + 1 + trailing_blanks)
-                                dist = abs(target_pos - expected_start)
-                                if dist < best_dist:
-                                    best_dist = dist
-                                    ins_pos = target_pos
-                if ins_pos is None and post_ctx:
-                    anchor = post_ctx[0].strip()
-                    if anchor:
-                        best_dist = len(working) + 1000
-                        for cand, w_line in enumerate(working):
-                            if w_line.strip() == anchor:
-                                dist = abs(cand - expected_start)
-                                if dist < best_dist:
-                                    best_dist = dist
-                                    ins_pos = cand
-                if ins_pos is None and expected_start <= 30:
-                    ins_pos = _find_top_level_constant_insert_pos(working)
-                if ins_pos is not None:
-                    working[ins_pos:ins_pos] = added
-                    expected_start = ins_pos + len(added)
-                    changed_any = True
-
-        pre_ctx = []
-
+    for block in _split_edit_blocks(new_chunk_template):
+        apply = _apply_replacement if block.removed else _apply_insertion
+        next_start = apply(working, block, expected_start)
+        if next_start is not None:
+            expected_start = next_start
+            changed_any = True
     return working, changed_any
 
 
