@@ -17,6 +17,7 @@ from koru.queue.context_slicing import (
     slice_file_content,
 )
 from koru.queue.diff_repair import (
+    _apply_edit_subblocks_fallback,
     _repair_missing_file_headers,
     _sanitize_inner_headers,
     extract_unified_diff,
@@ -318,6 +319,73 @@ class TestFuzzyDiffRepairAndSanitization:
             check=False,
         )
         assert proc.returncode == 0, f"git apply --check failed: {proc.stderr}\n{repaired}"
+
+
+class TestEditSubblocksFallback:
+    @pytest.mark.parametrize(
+        ("working", "template", "expected_start", "expected"),
+        [
+            pytest.param(
+                ["x", "old", "y", "a", "  old", "b"],
+                [(" ", "a"), ("-", "old"), ("+", "new"), (" ", "b")],
+                0,
+                ["x", "old", "y", "a", "new", "b"],
+                id="context-beats-distance",
+            ),
+            pytest.param(
+                ["one", "keep", "two"],
+                [("-", "one"), ("-", "two"), ("+", "ONE"), ("+", "TWO")],
+                0,
+                ["ONE", "keep", "TWO"],
+                id="removed-lines-not-adjacent",
+            ),
+            pytest.param(
+                ["anchor", "", "tail"],
+                [(" ", "anchor"), (" ", ""), ("+", "new")],
+                0,
+                ["anchor", "", "new", "tail"],
+                id="insert-after-context-and-blank",
+            ),
+            pytest.param(
+                ["head", "anchor"],
+                [(" ", "missing"), ("+", "new"), (" ", "anchor")],
+                0,
+                ["head", "new", "anchor"],
+                id="insert-before-following-context",
+            ),
+            pytest.param(
+                ["import os", "run()"],
+                [("+", "LIMIT = 1")],
+                0,
+                ["import os", "LIMIT = 1", "run()"],
+                id="insert-constant-after-imports",
+            ),
+            pytest.param(
+                ["new", "tail"],
+                [("-", "old"), ("+", "new")],
+                0,
+                ["new", "tail"],
+                id="duplicate-hunk",
+            ),
+        ],
+    )
+    def test_applies_edit_block(
+        self,
+        working: list[str],
+        template: list[tuple[str, str]],
+        expected_start: int,
+        expected: list[str],
+    ) -> None:
+        assert _apply_edit_subblocks_fallback(working, template, expected_start) == (expected, True)
+
+    @pytest.mark.parametrize(
+        "template", [[("-", "absent"), ("+", "new")], [("+", "new")], [(" ", "tail")]]
+    )
+    def test_leaves_the_file_when_nothing_matches(self, template: list[tuple[str, str]]) -> None:
+        assert _apply_edit_subblocks_fallback(["head", "tail"], template, 31) == (
+            ["head", "tail"],
+            False,
+        )
 
 
 class TestGovernedWorkspaceSupport:
