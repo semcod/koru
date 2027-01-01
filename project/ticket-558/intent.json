@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-558",
+  "summary": "Compare plugin versions of one editor when no IDE is selected",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-558/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/koru/autopilot/install_manager.py",
+    "tests/test_install_manager.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "fce319d075d87196e0e12a3f2504dfe2310654a0",
+    "targetBranch": "main",
+    "outcome": "Self-control no longer reports a plugin version mismatch that comes from comparing two editors.",
+    "nonGoals": [
+      "Close operator tickets that earlier runs created",
+      "Change the checks for a selected editor"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "With ide=auto use the editor of the connected plugin for both versions; without one, leave the versions empty.",
+      "components": [
+        {
+          "name": "install-manager",
+          "paths": [
+            "src/koru/autopilot/install_manager.py",
+            "tests/test_install_manager.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_install_manager.py"
+        ],
+        "evidence": "Without a detected editor there is no version comparison; with a connected plugin both versions belong to its editor."
+      }
+    ]
+  }
+}
