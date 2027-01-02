@@ -1285,3 +1285,46 @@ def test_repair_proceeds_when_plugin_workspace_unknown(tmp_path: Path) -> None:
     )
 
     assert [step["action"] for step in steps] != ["workspace_mismatch"]
+
+
+def _auto_report(monkeypatch, tmp_path: Path, daemon: dict) -> install_manager.InstallManagerReport:
+    """Collect an ``ide=auto`` report on a host with two editors and no detected one."""
+    versions = {"antigravity": "0.2.18", "vscode": "0.2.13"}
+    monkeypatch.delenv("KORU_AUTOPILOT_IDE", raising=False)
+    monkeypatch.delenv("KORU_AUTOPILOT_INSTANCE", raising=False)
+    monkeypatch.setattr(install_manager, "_source_root", lambda: tmp_path)
+    monkeypatch.setattr(install_manager, "detect_terminal_host_ide_id", lambda: None)
+    monkeypatch.setattr(install_manager, "detect_running_ides", lambda: [])
+    monkeypatch.setattr(install_manager, "_daemon_status", lambda _socket: daemon)
+    # Each lookup picks its own default editor for "auto", as the real ones do.
+    monkeypatch.setattr(
+        install_manager,
+        "installed_extension_version_for_ide",
+        lambda ide: versions.get(ide, versions["antigravity"]),
+    )
+    monkeypatch.setattr(
+        install_manager,
+        "_expected_plugin_version",
+        lambda _root, ide=None: versions.get(ide, versions["vscode"]),
+    )
+    return install_manager.collect_install_manager_report(
+        ide="auto", socket_path=tmp_path / "koru.sock"
+    )
+
+
+def test_auto_without_an_editor_does_not_compare_versions(monkeypatch, tmp_path: Path) -> None:
+    report = _auto_report(monkeypatch, tmp_path, {"running": False})
+
+    assert "plugin_installed_version_mismatch" not in {issue.code for issue in report.issues}
+    assert report.plugin["installed_version"] is None
+    assert report.plugin["expected_version"] is None
+
+
+def test_auto_compares_versions_of_the_connected_editor(monkeypatch, tmp_path: Path) -> None:
+    daemon = {"running": True, "plugins": [{"ide": "antigravity", "version": "0.2.17"}]}
+    report = _auto_report(monkeypatch, tmp_path, daemon)
+
+    codes = {issue.code for issue in report.issues}
+    assert report.plugin["installed_version"] == report.plugin["expected_version"] == "0.2.18"
+    assert "plugin_installed_version_mismatch" not in codes
+    assert "plugin_version_mismatch" in codes

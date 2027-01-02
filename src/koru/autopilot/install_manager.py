@@ -362,10 +362,16 @@ def _build_plugin_info_dict(
 ) -> dict[str, Any]:
     connected_plugin = _plugin_for_ide(daemon, resolved_ide) if daemon.get("running") else None
     plugin_supported = resolved_ide == "auto" or supports_vscode_extension_plugin(resolved_ide)
-    expected_plugin = _expected_plugin_version(root, resolved_ide) if plugin_supported else None
-    expected_build = _expected_plugin_build_sha(root, resolved_ide) if plugin_supported else None
+    # "auto" names no editor: the installed and the expected lookup would each pick
+    # their own one. Compare versions only for the editor of a connected plugin.
+    version_ide = resolved_ide
+    if resolved_ide == "auto" and connected_plugin is not None:
+        version_ide = normalize_ide_id(connected_plugin.get("ide")) or "auto"
+    compare_versions = version_ide != "auto" and supports_vscode_extension_plugin(version_ide)
+    expected_plugin = _expected_plugin_version(root, version_ide) if compare_versions else None
+    expected_build = _expected_plugin_build_sha(root, version_ide) if compare_versions else None
     installed_plugin = (
-        installed_extension_version_for_ide(resolved_ide) if plugin_supported else None
+        installed_extension_version_for_ide(version_ide) if compare_versions else None
     )
     plugin = {
         "ide": resolved_ide,
