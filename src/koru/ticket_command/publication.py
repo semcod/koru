@@ -37,15 +37,18 @@ def _publish_through_validator(
     prefix = state["ticket"].replace("ticket-", "ticket/", 1) + "-"
     if not branch.startswith(prefix):
         raise ValueError("validator delivery requires the allocated ticket branch")
-    git(workspace, "push", "origin", branch)
-    matching = [
-        p
-        for p in _listed_pulls(workspace, profile["repository"], branch)
-        if p["headRefOid"] == head and p["state"] in {"OPEN", "MERGED"}
-    ]
+    # Read before pushing. A retry after merge must not resurrect the deleted branch.
+    existing = _listed_pulls(workspace, profile["repository"], branch)
+    matching = [p for p in existing if p["headRefOid"] == head and p["state"] in {"OPEN", "MERGED"}]
     if len(matching) > 1:
         raise ValueError("ambiguous pull-request identity")
+    if any(p["state"] == "OPEN" and p["headRefOid"] != head for p in existing):
+        raise ValueError("open pull request has a different head")
     if not matching:
+        if existing:
+            raise ValueError("branch already has pull-request history; reconcile before retrying")
+        _require_verified_head(workspace, head)
+        git(workspace, "push", "origin", branch)
         _create_pull_request(profile, state, folder, workspace, branch)
         matching = _listed_pulls(workspace, profile["repository"], branch)
     if len(matching) != 1 or matching[0]["headRefOid"] != head:
