@@ -240,3 +240,33 @@ def test_resume_never_recreates_a_branch_or_replaces_a_newer_head(tmp_path, monk
     else:
         with pytest.raises(ValueError, match="different head|history"):
             publish(profile, state, tmp_path)
+
+
+def test_resume_of_a_matching_open_pull_request_neither_pushes_nor_opens_another(tmp_path, monkeypatch):
+    import koru.ticket_command.publication as module
+
+    head = "b" * 40
+    merged = []
+
+    def git(root, *args):
+        assert args[0] in {"rev-parse", "branch"}
+        return "ticket/002-fix" if args[0] == "branch" else head
+
+    def unexpected_creation(*args):
+        raise AssertionError("a second pull request must not be opened")
+
+    pull = {"number": 7, "state": "OPEN", "url": "https://github.com/a/b/pull/7", "headRefOid": head}
+    monkeypatch.setattr(module, "git", git)
+    monkeypatch.setattr(module, "_listed_pulls", lambda *args: [pull])
+    monkeypatch.setattr(module, "_create_pull_request", unexpected_creation)
+    monkeypatch.setattr(module, "_merge_through_validator", lambda *args: merged.append(args[4]["number"]))
+    monkeypatch.setattr(
+        module, "_observed_pull", lambda *args: {**pull, "state": "MERGED", "mergeCommit": {"oid": "d" * 40}}
+    )
+    result = publish(
+        {"delivery": "validator", "repository": "a/b"},
+        {"workspace": str(tmp_path), "head": head, "ticket": "ticket-002"},
+        tmp_path,
+    )
+    assert merged == [7]
+    assert result["merge_commit"] == "d" * 40
