@@ -1,0 +1,72 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-560",
+  "summary": "Verify the repository binding for Planfile synchronization (PLF-26209)",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "regression"
+  },
+  "allowedPaths": [
+    "project/ticket-560/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/test_planfile_sync.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "6e5d3570ca69f6391c9603f1df37388efc4ae745",
+    "targetBranch": "main",
+    "outcome": "Offline regression tests in tests/test_planfile_sync.py verify linked-checkout binding isolation, repository and workstream ownership boundaries, dry-run and no-sync privacy, idempotent sync without duplicates, and fixture rollback.",
+    "nonGoals": [
+      "Modify live .planfile configuration, sync state, or .gitignore",
+      "Change src/koru/queue/planfile_sync.py or governance manifests"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep all verification inside tests/test_planfile_sync.py using isolated tmp_path Git and Planfile fixtures and an in-memory fake GitHub backend without importing wellman or touching live .planfile state.",
+      "components": [
+        {
+          "name": "planfile-sync-tests",
+          "paths": [
+            "tests/test_planfile_sync.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m pytest -q tests/test_planfile_sync.py"
+        ],
+        "evidence": "All 9 tests pass with no skips, covering linked-checkout binding isolation, ownership boundaries, KORU_PLANFILE_SYNC=0 and dry-run privacy, idempotency, and byte-exact rollback."
+      }
+    ]
+  }
+}
